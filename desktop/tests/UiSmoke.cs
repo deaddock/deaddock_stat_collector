@@ -56,17 +56,23 @@ internal static class UiSmoke
                     web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":\"v9998.1.1\",\"announce\":true}");
                     await Verify(view, "!document.querySelector('[data-release]').hidden && document.querySelector('[data-release-note]').textContent.includes('v9998.1.1') && !document.querySelector('dialog[open]')");
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
-                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"announce\":false,\"confirmed\":true}");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"manual\":true,\"tag\":null,\"confirmed\":true}");
+                    await Verify(view, "document.querySelector('[data-notice]').textContent==='최신 버전입니다.'");
+                    if (commands.Contains("release-download")) throw new InvalidOperationException("Opened a stale release");
+                    await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":\"v9998.1.1\",\"manual\":true,\"confirmed\":true}");
+                    await Verify(view, "document.querySelector('[data-action=release-download]').dataset.tag==='v9998.1.1'");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"manual\":true,\"announce\":false,\"confirmed\":true}");
                     await Verify(view, "document.querySelector('[data-release-note]').textContent===''");
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
-                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":true}");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"manual\":true,\"confirmed\":true}");
                     await Verify(view, "document.querySelector('[data-notice]').textContent==='최신 버전입니다.' && document.querySelector('[data-action=release-download]').offsetWidth>0");
-                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":false}");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"manual\":true,\"confirmed\":false}");
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
-                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":false}");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"manual\":true,\"confirmed\":false}");
                     await Verify(view, "document.querySelector('[data-notice]').textContent==='최신 버전을 확인할 수 없습니다.'");
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=launch-game]').click()");
-                    await Verify(view, "document.querySelector('[data-action=launch-game]').textContent.includes('Deadlock 실행')");
+                    await Verify(view, "document.querySelector('aside > section:first-of-type > [data-action=launch-game] + small').textContent === '실행 옵션 -condebug 를 추가해주세요.'");
                     if (!commands.Contains("launch-game")) throw new InvalidOperationException("Missing Steam launch command");
                     if (!commands.Contains("release-check") || !commands.Contains("release-download")) throw new InvalidOperationException("Missing GitHub download command");
                     web.PostWebMessageAsJson("{\"type\":\"state\",\"paused\":false,\"folder\":null,\"apiStatus\":\"연결 정상\",\"account\":\"•••• 1234\",\"matches\":[{\"id\":\"1234\",\"time\":\"20:00\",\"result\":\"Registered\"}],\"guideTab\":0,\"guideSeen\":false}");
@@ -141,6 +147,12 @@ internal static class UiSmoke
                         {
                             view.ZoomFactor = zoom;
                             await Verify(view, monitorButtonsFit);
+                            await Verify(view, @"(() => {
+                                const hint=document.querySelector('#launch-help'), card=hint.closest('aside'), text=document.createRange();
+                                text.selectNodeContents(hint);
+                                return text.getClientRects().length===1 && text.getBoundingClientRect().right<=card.getBoundingClientRect().right
+                                    && card.scrollWidth<=card.clientWidth && getComputedStyle(card).scrollbarWidth==='none';
+                            })()");
                             await Verify(view, @"(() => { const end=document.querySelector('.live-label-end'), r=document.createRange();
                                 r.setStart(end.firstChild,0);r.setEnd(end.firstChild,2);
                                 const label=r.getBoundingClientRect(), icon=end.querySelector('span').getBoundingClientRect();

@@ -125,7 +125,7 @@
     else { waitingForRelease = true; toast('최신 버전을 확인하는 중입니다.'); }
   }
   $('[data-action="release-download"]').addEventListener('click', () => {
-    if (releaseState === 'available' || releaseState === 'checking') { showReleaseResult(); return; }
+    if (waitingForRelease) return;
     releaseState = 'checking';
     waitingForRelease = true;
     send('release-check');
@@ -283,13 +283,13 @@
     if (data.type === 'release-checking') { releaseState = 'checking'; return; }
     if (data.type === 'release') {
       const button = $('[data-action="release-download"]');
-      releaseState = data.tag ? 'available' : data.confirmed ? 'current' : 'unknown';
+      releaseState = !data.confirmed ? 'unknown' : data.tag ? 'available' : 'current';
       const note = $('[data-release-note]');
       if (button.dataset.tag !== (data.tag || '')) note.textContent = '';
       button.dataset.tag = data.tag || '';
       button.title = data.tag ? data.tag + ' · GitHub 릴리스 열기' : '';
       if (data.announce && data.tag) note.textContent = '새 버전 ' + data.tag;
-      if (waitingForRelease) { waitingForRelease = false; showReleaseResult(); }
+      if (waitingForRelease && data.manual) { waitingForRelease = false; showReleaseResult(); }
       return;
     }
     if (data.type === 'accountInput') {

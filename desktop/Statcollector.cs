@@ -306,7 +306,7 @@ internal sealed partial class Statcollector : Form
                     catch (ArgumentException) { } // Unsupported release metadata.
                     catch (InvalidOperationException) { }
                     availableRelease = updates.Available;
-                    Send(new { type = "release", tag = availableRelease, announce, confirmed = updates.Confirmed });
+                    Send(new { type = "release", tag = availableRelease, announce, manual, confirmed = updates.Confirmed });
                     var delay = updates.Delay(DateTime.UtcNow);
                     manual = delay > TimeSpan.Zero && await manualUpdate.WaitAsync(delay, token);
                 }
@@ -316,7 +316,7 @@ internal sealed partial class Statcollector : Form
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
         catch (System.Security.SecurityException) { }
-        if (!token.IsCancellationRequested) Send(new { type = "release", tag = availableRelease, confirmed = false });
+        if (!token.IsCancellationRequested) Send(new { type = "release", tag = availableRelease, manual = true, confirmed = false });
     }
 
     private async void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs args)
@@ -342,7 +342,7 @@ internal sealed partial class Statcollector : Form
             if (manualUpdate.CurrentCount == 0) manualUpdate.Release();
         }
         else if (message == "release-download" && availableRelease != null)
-            Launch(ReleaseUpdates.Releases + "/tag/" + availableRelease, null);
+            Launch(ReleaseUpdates.Releases, null);
         else if (message == "more-history" && moreHistory)
         {
             historyLimit += 20;
@@ -392,7 +392,7 @@ internal sealed partial class Statcollector : Form
             }
         }
         else if (message == "auto-folder") await SetCacheFolder(null);
-        else if (message == "launch-game") await LaunchGame();
+        else if (message == "launch-game") LaunchGame();
         else if (message == "records")
         {
             uint account = GetAccount();
@@ -504,29 +504,20 @@ internal sealed partial class Statcollector : Form
 
     private DateTime nextGameLaunch;
 
-    private bool launchingGame;
-    private async Task LaunchGame()
+    private void LaunchGame()
     {
-        if (launchingGame || DateTime.UtcNow < nextGameLaunch) { Notify("Steam에서 실행을 준비 중입니다."); return; }
+        if (DateTime.UtcNow < nextGameLaunch) { Notify("Steam에서 실행을 준비 중입니다."); return; }
+        if (GameRunning()) { Notify("Deadlock이 이미 실행 중입니다. 종료한 뒤 이 버튼으로 다시 실행하세요."); return; }
         try
         {
-            if (GameRunning()) { Notify("Deadlock이 이미 실행 중입니다."); return; }
-            launchingGame = true;
             string steam = SteamCache.InstallationFolders().Where(p => !String.IsNullOrWhiteSpace(p))
                 .Select(p => Path.Combine(p, "steam.exe")).FirstOrDefault(File.Exists);
             if (steam == null) { Notify("Steam 설치 경로를 찾지 못했습니다."); return; }
-            uint account = GetAccount();
-            if (account == 0) { Notify("Steam 로그인 후 다시 눌러 주세요."); return; }
-            string config = Path.Combine(Path.GetDirectoryName(steam), "userdata", account.ToString(CultureInfo.InvariantCulture), "config", "localconfig.vdf");
-            string uri = await Task.Run(() => SteamLaunchOptions.GameUri(config));
-            if (exit.IsCancellationRequested || GetAccount() != account || GameRunning()) return;
-            using (Process.Start(new ProcessStartInfo(steam, uri) { UseShellExecute = false })) { }
+            using (Process.Start(SteamLaunchOptions.Request(steam))) { }
             nextGameLaunch = DateTime.UtcNow.AddSeconds(10);
             Notify("Steam에 Deadlock 실행을 요청했습니다.");
         }
-        catch (Win32Exception) { Notify("Steam을 실행할 수 없습니다. Steam 설치 상태를 확인하세요."); }
-        catch (Exception ex) { Notify("Steam 실행 옵션을 읽지 못했습니다. 잠시 후 다시 시도하세요."); System.Diagnostics.Debug.WriteLine(ex.GetType().Name); }
-        finally { launchingGame = false; }
+        catch (Win32Exception) { Notify("Deadlock 실행을 요청하지 못했습니다. Steam 설치 상태를 확인하세요."); }
     }
 
     private void Launch(string target, string arguments)

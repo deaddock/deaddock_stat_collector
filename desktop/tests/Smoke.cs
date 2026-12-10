@@ -209,27 +209,18 @@ internal static class Smoke
         finally { File.Delete(Path.Combine(directory,"release-check-beta-semver.txt")); Directory.Delete(directory); }
     }
 
-    private static void CheckGameUri()
+    private static void CheckGameLaunch()
     {
-        string file = Path.GetTempFileName();
-        try
-        {
-            foreach (var options in new[] { "", "-novid +fps_max 144", "-condebug_extra", "-novid -condebug", "-CONDEBUG" })
-            {
-                string content = "\"UserLocalConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"apps\" { \"1422450\" { \"LaunchOptions\" \"" + options + "\" } } } } } }";
-                File.WriteAllText(file, content);
-                bool alreadySet = options == "-novid -condebug" || options == "-CONDEBUG";
-                Require(SteamLaunchOptions.GameUri(file) == (alreadySet ? "steam://run/1422450" : "steam://run/1422450//-condebug"), "Only missing condebug is passed to Steam");
-                Require(File.ReadAllText(file) == content, "Stored Steam options preserved");
-            }
-        }
-        finally { File.Delete(file); }
+        const string steam = @"C:\Program Files (x86)\Steam\steam.exe";
+        var request = SteamLaunchOptions.Request(steam);
+        Require(request.FileName == steam && !request.UseShellExecute, "Launch through the installed Steam executable");
+        Require(request.Arguments == "steam://run/1422450//-condebug", "Pass only the per-launch Deadlock flag");
     }
 
     private static void Main()
     {
 
-        CheckGameUri();
+        CheckGameLaunch();
         VerifyDailyUpdates();
         VerifyMatchEnd();
         CheckGamePage();

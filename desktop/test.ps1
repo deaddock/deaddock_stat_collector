@@ -7,7 +7,7 @@ $core = Join-Path $stage 'Microsoft.Web.WebView2.Core.dll'
 $forms = Join-Path $stage 'Microsoft.Web.WebView2.WinForms.dll'
 $runner = Join-Path $stage 'Smoke.exe'
 $sources = @('Statcollector.cs', 'SteamCache.cs', 'SteamLaunchOptions.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'tests\Smoke.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
-& $compiler /nologo /target:exe /platform:x64 /main:Smoke /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$core" "/r:$forms" "/out:$runner" $sources
+& $compiler /nologo /target:exe /platform:x64 /main:Smoke /r:System.Runtime.dll /r:System.Runtime.WindowsRuntime.dll "/r:$env:WINDIR/System32/WinMetadata/Windows.Foundation.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Globalization.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Graphics.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Media.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Storage.winmd" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$core" "/r:$forms" "/out:$runner" $sources
 if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
 & $runner
 if ($LASTEXITCODE -ne 0) { throw 'Statcollector smoke tests failed.' }
