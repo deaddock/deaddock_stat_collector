@@ -288,6 +288,7 @@ internal sealed partial class Statcollector : Form
         catch (UnauthorizedAccessException) { statusNote = "처리 기록을 디스크에 저장할 수 없습니다."; }
     }
 
+    private readonly SemaphoreSlim manualUpdate = new SemaphoreSlim(0, 1);
     private async void WatchUpdates()
     {
         var token = exit.Token;
@@ -295,11 +296,12 @@ internal sealed partial class Statcollector : Form
         {
             using (var updates = new ReleaseUpdates(Data))
             {
+                bool manual = false;
                 while (!token.IsCancellationRequested)
                 {
                     bool announce = false;
                     Send(new { type = "release-checking" });
-                    try { announce = await updates.CheckAsync(DateTime.UtcNow, token); }
+                    try { announce = await updates.CheckAsync(DateTime.UtcNow, token, manual); }
                     catch (System.Net.Http.HttpRequestException) { }
                     catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); }
                     catch (ArgumentException) { } // Unsupported release metadata.
@@ -307,7 +309,7 @@ internal sealed partial class Statcollector : Form
                     availableRelease = updates.Available;
                     Send(new { type = "release", tag = availableRelease, announce, confirmed = updates.Confirmed });
                     var delay = updates.Delay(DateTime.UtcNow);
-                    if (delay > TimeSpan.Zero) await Task.Delay(delay, token);
+                    manual = delay > TimeSpan.Zero && await manualUpdate.WaitAsync(delay, token);
                 }
             }
         }
@@ -335,6 +337,10 @@ internal sealed partial class Statcollector : Form
             WatchEndLog();
             WatchUpdates();
             await Refresh();
+        }
+        else if (message == "release-check")
+        {
+            if (manualUpdate.CurrentCount == 0) manualUpdate.Release();
         }
         else if (message == "release-download" && availableRelease != null)
             Launch(ReleaseUpdates.Releases + "/tag/" + availableRelease, null);

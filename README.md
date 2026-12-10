@@ -13,6 +13,8 @@ Deadlock 경기 기록을 감지하고, Deadlock API에 등록되지 않은 경�
 
 수집기는 로그인된 Steam 계정의 Deadlock 시작 옵션을 확인하고, 경기 로그 기록에 필요한 `-condebug`가 없으면 자동으로 추가합니다. 기존 시작 옵션은 유지됩니다. Deadlock이 이미 실행 중일 때 옵션이 추가됐다면 현재 경기를 마친 뒤 게임을 다시 실행하세요. 새 옵션은 다음 게임 실행부터 적용됩니다.
 
+**beta.1·beta.2 사용자:** 기존 업데이트 버튼은 베타 태그를 인식하지 못합니다. [최신 릴리스](https://github.com/deaddock/deaddock_stat_collector/releases/latest)에서 beta.3 이상을 한 번 직접 받아 실행하세요. 이후에는 업데이트 버튼으로 새 버전을 확인할 수 있습니다.
+
 ## 시스템 요구 사항
 
 - Windows x64

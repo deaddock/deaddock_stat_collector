@@ -59,11 +59,13 @@ internal static class UiSmoke
                     web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"announce\":false,\"confirmed\":true}");
                     await Verify(view, "document.querySelector('[data-release-note]').textContent===''");
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":true}");
                     await Verify(view, "document.querySelector('[data-notice]').textContent==='최신 버전입니다.' && document.querySelector('[data-action=release-download]').offsetWidth>0");
                     web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":false}");
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
+                    web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":false}");
                     await Verify(view, "document.querySelector('[data-notice]').textContent==='최신 버전을 확인할 수 없습니다.'");
-                    if (!commands.Contains("release-download")) throw new InvalidOperationException("Missing GitHub download command");
+                    if (!commands.Contains("release-check") || !commands.Contains("release-download")) throw new InvalidOperationException("Missing GitHub download command");
                     web.PostWebMessageAsJson("{\"type\":\"state\",\"paused\":false,\"folder\":null,\"apiStatus\":\"연결 정상\",\"account\":\"•••• 1234\",\"matches\":[{\"id\":\"1234\",\"time\":\"20:00\",\"result\":\"Registered\"}],\"guideTab\":0,\"guideSeen\":false}");
                     await Verify(view, "document.querySelector('#dd-manual').open && !document.querySelector('[data-first-only]').hidden");
                     await Verify(view, "document.querySelector('.collection-icon').getBoundingClientRect().width > 0 && getComputedStyle(document.querySelector('.refresh-icon')).animationName === 'none'");

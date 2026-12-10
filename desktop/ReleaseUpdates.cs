@@ -13,13 +13,13 @@ using System.Web.Script.Serialization;
 
 internal sealed class ReleaseUpdates : IDisposable
 {
-    internal const string CurrentTag = "v0.1.0-beta.2";
+    internal const string CurrentTag = "v0.1.0-beta.3";
     internal const string Releases = "https://github.com/deaddock/deaddock_stat_collector/releases";
     private const string Latest = "https://api.github.com/repos/deaddock/deaddock_stat_collector/releases?per_page=100";
     private readonly HttpClient client;
     private readonly string path;
     private readonly JavaScriptSerializer json = new JavaScriptSerializer();
-    private readonly Version installed = ParseTag(CurrentTag.Split('-')[0]);
+    private readonly Version installed = ParseTag(CurrentTag);
     private DateTime nextCheck;
     private string latestTag, notifiedTag, etag;
     internal bool Confirmed { get; private set; }
@@ -31,7 +31,7 @@ internal sealed class ReleaseUpdates : IDisposable
 
     internal ReleaseUpdates(string directory, HttpMessageHandler handler)
     {
-        path = Path.Combine(directory, "release-check-semver.txt");
+        path = Path.Combine(directory, "release-check-beta-semver.txt");
         client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1024 * 1024 };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("deaddockStatcollector/" + CurrentTag.Substring(1));
         if (!File.Exists(path)) return;
@@ -46,17 +46,18 @@ internal sealed class ReleaseUpdates : IDisposable
 
     private static Version ParseTag(string tag)
     {
-        Version version;
-        if (String.IsNullOrEmpty(tag) || tag[0] != 'v' || !Version.TryParse(tag.Substring(1), out version)
-            || version.Build < 0 || version.Revision >= 0 || tag == "v2026.12.10" || "v" + version != tag) return null;
-        return version;
+        if (String.IsNullOrEmpty(tag) || tag[0] != 'v' || tag == "v2026.12.10") return null;
+        string[] parts = tag.Substring(1).Split(new[] { "-beta." }, StringSplitOptions.None);
+        Version core;
+        if (parts.Length > 2 || !Version.TryParse(parts[0], out core) || core.Build < 0 ||
+            core.Revision >= 0 || core.ToString() != parts[0]) return null;
+        int revision = Int32.MaxValue; // A stable release follows every beta of the same core.
+        if (parts.Length == 2 && (!Int32.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out revision)
+            || revision <= 0 || revision == Int32.MaxValue || revision.ToString(CultureInfo.InvariantCulture) != parts[1])) return null;
+        return new Version(core.Major, core.Minor, core.Build, revision);
     }
 
-    internal string Available { get {
-        int order = installed.CompareTo(ParseTag(latestTag));
-        return order < 0 || (order == 0 && CurrentTag.Contains("-")) ? latestTag : null;
-    } }
-
+    internal string Available { get { return installed.CompareTo(ParseTag(latestTag)) < 0 ? latestTag : null; } }
     internal TimeSpan Delay(DateTime utc)
     {
         var remaining = nextCheck - utc;
@@ -71,9 +72,9 @@ internal sealed class ReleaseUpdates : IDisposable
         else File.Move(temporary, path);
     }
 
-    internal async Task<bool> CheckAsync(DateTime utc, CancellationToken token)
+    internal async Task<bool> CheckAsync(DateTime utc, CancellationToken token, bool manual = false)
     {
-        if (nextCheck > utc && nextCheck - utc <= TimeSpan.FromDays(1)) return false;
+        if (!manual && nextCheck > utc && nextCheck - utc <= TimeSpan.FromDays(1)) return false;
         nextCheck = utc.AddDays(1);
         Confirmed = false;
         Save(); // Failed or interrupted attempts also consume today's check.

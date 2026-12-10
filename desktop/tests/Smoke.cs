@@ -178,6 +178,14 @@ internal static class Smoke
                 Require(!updates.CheckAsync(start.AddDays(-2),CancellationToken.None).Result && updates.Confirmed && updates.Available==null,"First beta ignores old date releases");
                 Require(updates.CheckAsync(start.AddDays(-1),CancellationToken.None).Result && updates.Available=="v0.1.0","Stable release supersedes its beta");
             }
+            File.Delete(Path.Combine(directory, "release-check-beta-semver.txt"));
+            var publicBetas = new Requests().Add(200, release("v0.1.0-beta.10")).Add(200, release("v0.1.0-beta.2"));
+            using (var updates = new ReleaseUpdates(directory, publicBetas))
+            {
+                Require(updates.CheckAsync(start.AddHours(-4), CancellationToken.None, true).Result && updates.Available == "v0.1.0-beta.10", "Manual check inside daily window finds later numeric beta");
+                Require(!updates.CheckAsync(start.AddHours(-3), CancellationToken.None, true).Result && updates.Available == null, "Older beta hidden");
+            }
+            File.Delete(Path.Combine(directory, "release-check-beta-semver.txt"));
             using (var updates = new ReleaseUpdates(directory, first))
                 Require(updates.CheckAsync(start,CancellationToken.None).Result && first.Actions.Count == 1,
                     "First stable newer version announced");
@@ -198,7 +206,7 @@ internal static class Smoke
             }
             Console.WriteLine("Daily release checks: restart, 24-hour limit, 304, repeated tags, offline, stable-only and numeric revisions passed.");
         }
-        finally { File.Delete(Path.Combine(directory,"release-check-semver.txt")); Directory.Delete(directory); }
+        finally { File.Delete(Path.Combine(directory,"release-check-beta-semver.txt")); Directory.Delete(directory); }
     }
 
     private static void VerifySteamLaunchOptions()

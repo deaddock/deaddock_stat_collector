@@ -124,7 +124,12 @@
     else if (releaseState === 'unknown') toast('최신 버전을 확인할 수 없습니다.');
     else { waitingForRelease = true; toast('최신 버전을 확인하는 중입니다.'); }
   }
-  $('[data-action="release-download"]').addEventListener('click', showReleaseResult);
+  $('[data-action="release-download"]').addEventListener('click', () => {
+    if (releaseState === 'available' || releaseState === 'checking') { showReleaseResult(); return; }
+    releaseState = 'checking';
+    waitingForRelease = true;
+    send('release-check');
+  });
   for (const action of ['toggle', 'scan', 'folder', 'choose-folder', 'auto-folder', 'records', 'health','more-history'])
     $('[data-action="' + action + '"]').addEventListener('click', () => send(action));
   $('[data-account-form]').addEventListener('submit', (event) => {
