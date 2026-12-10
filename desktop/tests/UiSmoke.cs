@@ -65,6 +65,9 @@ internal static class UiSmoke
                     await view.ExecuteScriptAsync("document.querySelector('[data-action=release-download]').click()");
                     web.PostWebMessageAsJson("{\"type\":\"release\",\"tag\":null,\"confirmed\":false}");
                     await Verify(view, "document.querySelector('[data-notice]').textContent==='최신 버전을 확인할 수 없습니다.'");
+                    await view.ExecuteScriptAsync("document.querySelector('[data-action=launch-game]').click()");
+                    await Verify(view, "document.querySelector('[data-action=launch-game]').textContent.includes('Deadlock 실행')");
+                    if (!commands.Contains("launch-game")) throw new InvalidOperationException("Missing Steam launch command");
                     if (!commands.Contains("release-check") || !commands.Contains("release-download")) throw new InvalidOperationException("Missing GitHub download command");
                     web.PostWebMessageAsJson("{\"type\":\"state\",\"paused\":false,\"folder\":null,\"apiStatus\":\"연결 정상\",\"account\":\"•••• 1234\",\"matches\":[{\"id\":\"1234\",\"time\":\"20:00\",\"result\":\"Registered\"}],\"guideTab\":0,\"guideSeen\":false}");
                     await Verify(view, "document.querySelector('#dd-manual').open && !document.querySelector('[data-first-only]').hidden");

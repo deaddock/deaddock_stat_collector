@@ -38,7 +38,7 @@
       <div class="dd-guide-body">
         <section id="dd-panel-start" role="tabpanel" aria-labelledby="dd-tab-start" tabindex="0">
           <ol class="dd-guide-list">
-            <li><i data-lucide="play" aria-hidden="true"></i><div><strong>Steam 계정 확인</strong><p>Steam에 로그인한 뒤 수집기를 열고 ‘연결 및 설정’에서 계정을 확인하세요. 수집기는 경기 로그를 기록하도록 Deadlock 시작 옵션에 <code>-condebug</code>가 없으면 자동으로 추가합니다. 기존 옵션은 유지됩니다. 게임 중에 추가됐다면 경기를 마치고 Deadlock을 다시 실행하세요.</p></div><span aria-hidden="true">01</span></li>
+            <li><i data-lucide="play" aria-hidden="true"></i><div><strong>Steam 계정 확인</strong><p>Steam에 로그인한 뒤 수집기를 열고 ‘연결 및 설정’에서 계정을 확인하세요. 경기 로그를 기록하려면 ‘연결 및 설정 → Deadlock 실행’을 누르세요. 기존 Steam 시작 옵션을 그대로 사용하고 <code>-condebug</code>가 없으면 이번 실행에만 추가합니다. 이미 게임 중이면 경기를 마치고 게임을 종료한 뒤 버튼을 누르세요.</p></div><span aria-hidden="true">01</span></li>
             <li><i data-lucide="folder-open" aria-hidden="true"></i><div><strong>Steam 캐시 폴더 확인</strong><p>앱이 감지한 경로를 확인합니다. 폴더 열기를 누르면 파일 탐색기가 열립니다.</p></div><span aria-hidden="true">02</span></li>
             <li><i data-lucide="gamepad-2" aria-hidden="true"></i><div><strong>Deadlock 플레이</strong><p>자동 수집 중인 상태로 플레이하세요. 종료 로그에서 경기를 찾으면 ‘등록 확인 중’으로 표시됩니다. 이전 경기를 수집하려면 실시간 참조 감지를 켜고 게임에서 ‘모든 매치 기록 보기’를 누르세요. 원하는 경기까지 페이지를 넘기면 수집기가 해당 페이지에서 찾은 경기를 목록에 표시합니다.</p></div><span aria-hidden="true">03</span></li>
             <li><i data-lucide="refresh-cw" aria-hidden="true"></i><div><strong>내 전적 반영 확인</strong><p>‘전송 완료’는 API가 요청을 접수했다는 뜻입니다. deaddock.com 내 전적 목록에 올라왔는지는 ‘사이트 반영됨’ 표시로 확인하세요.</p></div><span aria-hidden="true">04</span></li>
@@ -101,6 +101,7 @@
           <small class="panel-foot" data-history-note></small></section>
         <aside><h3>연결 및 설정</h3><section><button class="setting" data-dialog="api-dialog">Deadlock API <span>상세 ›</span></button><small data-api-state></small></section>
           <section><svg class="ui-icon" aria-hidden="true"><use href="#ic-user"/></svg><b data-account-state>Steam 계정</b><small data-account></small><button class="dd-link" data-action="records">내 전적 열기 ↗</button></section>
+          <section><button class="dd-primary" data-action="launch-game" title="Steam에서 -condebug로 실행">▶ Deadlock 실행</button></section>
           <section><div class="live-setting"><button class="setting" data-dialog="live-dialog" aria-label="실시간 참조 감지 도움말"><span class="live-label">실시간 참조 <span class="live-label-end">감지 <span aria-hidden="true">ⓘ</span></span></span></button><input type="checkbox" role="switch" aria-label="실시간 참조 감지" data-live></div><small data-live-status></small></section>
           <section><button class="setting" data-dialog="paths-dialog">수집 경로 <span>›</span></button><small data-path-mode></small></section>
         </aside>

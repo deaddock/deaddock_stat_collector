@@ -130,7 +130,7 @@
     waitingForRelease = true;
     send('release-check');
   });
-  for (const action of ['toggle', 'scan', 'folder', 'choose-folder', 'auto-folder', 'records', 'health','more-history'])
+  for (const action of ['toggle', 'scan', 'folder', 'choose-folder', 'auto-folder', 'launch-game', 'records', 'health','more-history'])
     $('[data-action="' + action + '"]').addEventListener('click', () => send(action));
   $('[data-account-form]').addEventListener('submit', (event) => {
     event.preventDefault();

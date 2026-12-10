@@ -67,7 +67,6 @@ internal sealed partial class Statcollector : Form
     private bool historyRequested, manualHistoryRequested;
     private DateTime historyFetched;
     private bool restoredHistory;
-    private readonly SteamLaunchOptions launchOptions = new SteamLaunchOptions();
     private bool idle;
     private uint schedulingAccount;
 
@@ -393,6 +392,7 @@ internal sealed partial class Statcollector : Form
             }
         }
         else if (message == "auto-folder") await SetCacheFolder(null);
+        else if (message == "launch-game") await LaunchGame();
         else if (message == "records")
         {
             uint account = GetAccount();
@@ -500,6 +500,33 @@ internal sealed partial class Statcollector : Form
             return id.Length == 17 && id.All(Char.IsDigit) ? AccountQuery(id) : null;
         }
         return "https://steamcommunity.com/id/" + match.Groups[2].Value + "/";
+    }
+
+    private DateTime nextGameLaunch;
+
+    private bool launchingGame;
+    private async Task LaunchGame()
+    {
+        if (launchingGame || DateTime.UtcNow < nextGameLaunch) { Notify("Steam에서 실행을 준비 중입니다."); return; }
+        try
+        {
+            if (GameRunning()) { Notify("Deadlock이 이미 실행 중입니다."); return; }
+            launchingGame = true;
+            string steam = SteamCache.InstallationFolders().Where(p => !String.IsNullOrWhiteSpace(p))
+                .Select(p => Path.Combine(p, "steam.exe")).FirstOrDefault(File.Exists);
+            if (steam == null) { Notify("Steam 설치 경로를 찾지 못했습니다."); return; }
+            uint account = GetAccount();
+            if (account == 0) { Notify("Steam 로그인 후 다시 눌러 주세요."); return; }
+            string config = Path.Combine(Path.GetDirectoryName(steam), "userdata", account.ToString(CultureInfo.InvariantCulture), "config", "localconfig.vdf");
+            string uri = await Task.Run(() => SteamLaunchOptions.GameUri(config));
+            if (exit.IsCancellationRequested || GetAccount() != account || GameRunning()) return;
+            using (Process.Start(new ProcessStartInfo(steam, uri) { UseShellExecute = false })) { }
+            nextGameLaunch = DateTime.UtcNow.AddSeconds(10);
+            Notify("Steam에 Deadlock 실행을 요청했습니다.");
+        }
+        catch (Win32Exception) { Notify("Steam을 실행할 수 없습니다. Steam 설치 상태를 확인하세요."); }
+        catch (Exception ex) { Notify("Steam 실행 옵션을 읽지 못했습니다. 잠시 후 다시 시도하세요."); System.Diagnostics.Debug.WriteLine(ex.GetType().Name); }
+        finally { launchingGame = false; }
     }
 
     private void Launch(string target, string arguments)
@@ -819,8 +846,6 @@ internal sealed partial class Statcollector : Form
         try
         {
             SelectHistoryAccount(GetAccount());
-            string launchNotice = await Task.Run(() => launchOptions.Check(historyAccount));
-            if (launchNotice != null) Notify(launchNotice);
             if (manual) manualHistoryRequested = true;
             UpdatePolling(priority);
             if (DateTime.UtcNow >= nextHealth && DateTime.UtcNow >= api.RetryAt)

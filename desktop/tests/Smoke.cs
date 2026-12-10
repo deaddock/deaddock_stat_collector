@@ -209,38 +209,27 @@ internal static class Smoke
         finally { File.Delete(Path.Combine(directory,"release-check-beta-semver.txt")); Directory.Delete(directory); }
     }
 
-    private static void VerifySteamLaunchOptions()
+    private static void CheckGameUri()
     {
-        string head = "\"UserLocalConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"apps\" { ";
-        string tail = " } } } } }";
-        string other = "\"99\" { \"LaunchOptions\" \"-other\" } ";
-        string prefix = head + other + "\"1422450\" { \"nested\" { \"LaunchOptions\" \"keep\" } ";
-        string before = prefix + "\"LaunchOptions\" \"-novid -condebug_test\"" + " }" + tail;
-        string after = SteamLaunchOptions.WithFlag(before);
-        Require(after == before.Replace("-condebug_test", "-condebug_test -condebug"), "Only target launch arguments change");
-        Require(SteamLaunchOptions.WithFlag(after) == after, "Launch flag is idempotent");
-        Require(SteamLaunchOptions.WithFlag(before.Replace("-novid -condebug_test", "wrapper %command% | tee log")).Contains("%command% -condebug |"), "Flag follows wrapped command");
-        foreach (string input in new[]{prefix + " }" + tail, head + other + tail})
-        {
-            string result = SteamLaunchOptions.WithFlag(input);
-            Require(result.Contains(other) && result.Contains("-condebug") && result == SteamLaunchOptions.WithFlag(result), "Missing option or app created once");
-        }
         string file = Path.GetTempFileName();
         try
         {
-            File.WriteAllText(file, before, new UTF8Encoding(true));
-            Require(SteamLaunchOptions.EnsureFile(file) && File.ReadAllText(file) == after && !SteamLaunchOptions.EnsureFile(file), "Atomic launch options update");
-            File.WriteAllText(file, before + "{");
-            try { SteamLaunchOptions.EnsureFile(file); throw new Exception("Invalid config accepted"); }
-            catch (InvalidDataException) { Require(File.ReadAllText(file) == before + "{", "Malformed config preserved"); }
+            foreach (var options in new[] { "", "-novid +fps_max 144", "-condebug_extra", "-novid -condebug", "-CONDEBUG" })
+            {
+                string content = "\"UserLocalConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"apps\" { \"1422450\" { \"LaunchOptions\" \"" + options + "\" } } } } } }";
+                File.WriteAllText(file, content);
+                bool alreadySet = options == "-novid -condebug" || options == "-CONDEBUG";
+                Require(SteamLaunchOptions.GameUri(file) == (alreadySet ? "steam://run/1422450" : "steam://run/1422450//-condebug"), "Only missing condebug is passed to Steam");
+                Require(File.ReadAllText(file) == content, "Stored Steam options preserved");
+            }
         }
         finally { File.Delete(file); }
-        Console.WriteLine("Steam launch options: preservation, wrappers, missing keys, repeated launch and malformed config passed.");
     }
 
     private static void Main()
     {
-        VerifySteamLaunchOptions();
+
+        CheckGameUri();
         VerifyDailyUpdates();
         VerifyMatchEnd();
         CheckGamePage();
