@@ -1,0 +1,444 @@
+﻿<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>deaddockStatcollector</title></head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="ic-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-7"/></symbol>
+  <symbol id="ic-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></symbol>
+  <symbol id="ic-api" viewBox="0 0 24 24"><path d="M3 13h4l3-7 4 13 3-8h4"/></symbol>
+  <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 7 0 0 1 16 0v2"/></symbol>
+  <symbol id="ic-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 7a6.5 6.5 0 0 0 0 10m8-10a6.5 6.5 0 0 1 0 10M5 4a11 11 0 0 0 0 16M19 4a11 11 0 0 1 0 16"/></symbol>
+  <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M3 7V5h7l2 3h9v11H3z"/></symbol>
+</svg>
+<div class="dd-preview">
+  <section id="dd-statcollector-preview" aria-label="deaddockStatcollector Windows 앱">
+    <header class="dd-chrome">
+      <span class="dd-brand"><img class="dd-brand-icon" src="deaddock-favicon.png" width="20" height="20" alt=""> deaddock<span class="dd-domain">Statcollector</span><small data-installed title="설치된 버전"></small></span>
+      <div class="dd-header-actions">
+        <div class="release-update" data-release><span data-release-note role="status"></span><button type="button" class="dd-link" data-action="release-download">업데이트</button></div>
+        <button type="button" class="dd-link dd-guide-button" data-action="manual" aria-haspopup="dialog" aria-controls="dd-manual"><i data-lucide="book-open" aria-hidden="true"></i> 사용 가이드</button>
+      </div>
+    </header>
+    <dialog id="dd-manual" class="dd-manual" aria-labelledby="dd-manual-title" aria-describedby="dd-manual-subtitle">
+      <header class="dd-guide-head">
+        <div class="dd-guide-heading"><i data-lucide="book-open" aria-hidden="true"></i><div><h3 id="dd-manual-title">사용 가이드</h3><p id="dd-manual-subtitle">전적 자동 수집 프로그램 이용 안내</p></div></div>
+        <button type="button" class="dd-link" data-guide-close aria-label="사용 가이드 닫기"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <div class="dd-guide-tabs" role="tablist" aria-label="사용 가이드 목차">
+        <button type="button" role="tab" id="dd-tab-start" aria-selected="true" aria-controls="dd-panel-start">시작하기</button>
+        <button type="button" role="tab" id="dd-tab-use" aria-selected="false" aria-controls="dd-panel-use" tabindex="-1">사용 방법</button>
+        <button type="button" role="tab" id="dd-tab-flow" aria-selected="false" aria-controls="dd-panel-flow" tabindex="-1">작동 원리</button>
+        <button type="button" role="tab" id="dd-tab-faq" aria-selected="false" aria-controls="dd-panel-faq" tabindex="-1">문제 해결</button>
+      </div>
+      <div class="dd-guide-body">
+        <section id="dd-panel-start" role="tabpanel" aria-labelledby="dd-tab-start" tabindex="0">
+          <ol class="dd-guide-list">
+            <li><i data-lucide="play" aria-hidden="true"></i><div><strong>Steam 계정 확인</strong><p>Steam에 로그인한 뒤 수집기를 열고 ‘연결 및 설정’에서 계정을 확인하세요. 저장된 최근 전적이 있으면 먼저 표시됩니다.</p></div><span aria-hidden="true">01</span></li>
+            <li><i data-lucide="folder-open" aria-hidden="true"></i><div><strong>Steam 캐시 폴더 확인</strong><p>앱이 감지한 경로를 확인합니다. 폴더 열기를 누르면 파일 탐색기가 열립니다.</p></div><span aria-hidden="true">02</span></li>
+            <li><i data-lucide="gamepad-2" aria-hidden="true"></i><div><strong>Deadlock 플레이</strong><p>자동 수집 중인 상태로 플레이하세요. 종료 로그에서 경기를 찾으면 ‘등록 확인 중’으로 표시됩니다. 이전 경기를 수집하려면 실시간 참조 감지를 켜고 게임에서 ‘모든 매치 기록 보기’를 누르세요. 원하는 경기까지 페이지를 넘기면 수집기가 해당 페이지에서 찾은 경기를 목록에 표시합니다.</p></div><span aria-hidden="true">03</span></li>
+            <li><i data-lucide="refresh-cw" aria-hidden="true"></i><div><strong>내 전적 반영 확인</strong><p>‘전송 완료’는 API가 요청을 접수했다는 뜻입니다. deaddock.com 내 전적 목록에 올라왔는지는 ‘사이트 반영됨’ 표시로 확인하세요.</p></div><span aria-hidden="true">04</span></li>
+          </ol>
+        </section>
+        <section id="dd-panel-use" role="tabpanel" aria-labelledby="dd-tab-use" tabindex="0" hidden>
+          <ul class="dd-guide-list">
+            <li><i data-lucide="pause" aria-hidden="true"></i><div><strong>일시정지 · 수집 계속</strong><p>새 경기 수집을 멈추거나 다시 시작합니다. 게임 메모리 읽기만 끄려면 ‘실시간 참조 감지’ 스위치를 사용하세요.</p></div></li>
+            <li><i data-lucide="refresh-cw" aria-hidden="true"></i><div><strong>지금 확인</strong><p>다음 자동 검색을 기다리지 않고 로컬 경기와 계정 전적을 확인합니다.</p></div></li>
+            <li><i data-lucide="folder-open" aria-hidden="true"></i><div><strong>수집 경로</strong><p>게임 로그 위치를 확인하거나 Steam 캐시와 리플레이 폴더를 엽니다.</p></div></li>
+            <li><i data-lucide="refresh-cw" aria-hidden="true"></i><div><strong>다시 확인</strong><p>목록에서 경기 ID를 눌러 상세를 여세요. ‘다시 확인’을 누르면 해당 경기를 우선 확인합니다.</p></div></li>
+            <li><i data-lucide="external-link" aria-hidden="true"></i><div><strong>내 전적 열기</strong><p>현재 Steam 계정의 deaddock.com 전적을 기본 브라우저에서 엽니다. 계정을 찾지 못하면 SteamID64 또는 Steam 프로필 주소를 입력합니다.</p></div></li>
+          </ul>
+        </section>
+        <section id="dd-panel-flow" role="tabpanel" aria-labelledby="dd-tab-flow" tabindex="0" hidden>
+          <ol class="dd-guide-list dd-flow">
+            <li><i data-lucide="gamepad-2" aria-hidden="true"></i><strong>로그·캐시·리플레이에서 경기 발견. 실시간 참조 감지가 켜져 있으면 게임 내 전적도 확인</strong></li>
+            <li><i data-lucide="folder-search" aria-hidden="true"></i><strong>같은 경기 번호를 하나로 합치고 등록 여부 조회</strong></li>
+            <li><i data-lucide="list-checks" aria-hidden="true"></i><strong>API 등록 확인 → 등록 경기는 전송 생략</strong></li>
+            <li><i data-lucide="folder-search" aria-hidden="true"></i><strong>미등록 경기의 조회 키 확보</strong></li>
+            <li><i data-lucide="globe" aria-hidden="true"></i><strong>deaddock.com 전적이 있으면 전송 생략</strong></li>
+            <li><i data-lucide="upload" aria-hidden="true"></i><strong>API 미등록 재확인 후 경기 번호와 조회 키 전송</strong></li>
+          </ol>
+          <p class="dd-guide-note">사이트 반영 여부는 경기 상세와 내 전적 목록에서 확인합니다. 상세 결과가 보류여도 최근 내 전적 목록에서 누락이 확인되면 전송을 검토합니다. Deadlock API 등록 여부가 불분명하면 전송을 보류합니다.</p>
+          <details><summary>오픈소스 고지 · Deadlock API Ingest</summary>
+            <p>MIT License — Copyright (c) 2025 Deadlock API</p>
+            <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+            <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+            <p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p></details>
+          <p class="dd-guide-note">외부 API 및 서버의 데이터 처리 상태에 따라 전적 반영이 지연될 수 있습니다.</p>
+        </section>
+        <section id="dd-panel-faq" role="tabpanel" aria-labelledby="dd-tab-faq" tabindex="0" hidden>
+          <div class="dd-faq">
+            <details name="dd-guide-faq"><summary>최근 전적이 표시되지 않아요.<i data-lucide="chevron-down" aria-hidden="true"></i></summary><p>먼저 ‘자동 수집 중’인지 확인하고 ‘지금 확인’을 누르세요. 실시간 참조 감지를 켠 뒤 Deadlock에서 ‘모든 매치 기록 보기’를 누르고 원하는 경기가 있는 페이지까지 넘기세요. 수집기가 그 페이지에서 찾은 내 경기를 최근 경기 목록에 표시합니다. ‘경기 참조 대기’가 보이면 경기 번호는 찾았고 전송에 필요한 조회 키를 기다리는 중입니다.</p></details>
+            <details name="dd-guide-faq"><summary>Steam 캐시 폴더를 찾을 수 없어요.<i data-lucide="chevron-down" aria-hidden="true"></i></summary><p><strong>폴더 지정</strong>을 눌러 Steam의 appcache\httpcache 폴더를 직접 선택하세요. <strong>자동 탐색</strong>을 누르면 자동으로 경로를 찾습니다.</p></details>
+            <details name="dd-guide-faq"><summary>프로그램을 계속 실행해야 하나요?<i data-lucide="chevron-down" aria-hidden="true"></i></summary><p>자동 수집을 계속하려면 프로그램을 켜두세요. 가이드를 보는 동안에도 수집은 계속됩니다.</p></details>
+            <details name="dd-guide-faq"><summary>서버 연결에 실패했어요.<i data-lucide="chevron-down" aria-hidden="true"></i></summary><p>인터넷 연결과 Deadlock API 상태를 확인하세요. 연결이 복구되면 등록 여부를 다시 확인하고 미등록 경기만 전송합니다.</p></details>
+          </div>
+        </section>
+      </div>
+      <footer class="dd-guide-footer">
+        <div class="dd-guide-position"><span data-guide-page>1 / 4</span><label data-first-only hidden><input type="checkbox" data-guide-opt-out> 다시 보지 않기</label></div>
+        <div class="dd-guide-actions"><button type="button" class="dd-link" data-guide-prev hidden>이전</button><button type="button" class="dd-primary" data-guide-next>다음</button><button type="button" class="dd-link" data-guide-close>닫기</button></div>
+      </footer>
+    </dialog>
+    <main class="dd-content">
+      <section class="dd-monitor"><div class="collection-label">
+        <svg class="collection-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <g class="radar"><circle cx="12" cy="12" r="9" opacity=".45"/><circle cx="12" cy="12" r="5" opacity=".65"/><path d="m12 12 6-6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></g>
+          <g class="scan-glyph"><path d="M20 10a8 8 0 0 0-14-3L4 9m0-5v5h5M4 14a8 8 0 0 0 14 3l2-2m0 5v-5h-5"/></g>
+          <g class="pause"><circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/></g>
+        </svg><div><strong data-status>자동 수집 중</strong><small data-description>15초 주기</small></div></div>
+        <div class="dd-guide-actions"><button class="dd-primary" data-action="scan"><svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 0 0-13.7-3.7L4 8.5M4 4v4.5h4.5M4 14a8 8 0 0 0 13.7 3.7l2.3-2.2M20 20v-4.5h-4.5"/></svg>지금 확인</button>
+          <button class="dd-link" data-action="toggle"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause-mark" d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z"/><path class="play-mark" d="m4 2 9 6-9 6z"/></svg><span data-toggle-label>일시정지</span></button></div></section>
+      <nav class="summary" aria-label="최근 경기 상태"><button data-group="pending" aria-pressed="false"><span>처리 대기</span><b>0</b></button><button data-group="Registered" aria-pressed="false"><span>이미 등록됨</span><b>0</b></button><button data-group="Sent" aria-pressed="false"><span>전송 완료</span><b>0</b></button><button data-group="Failed" aria-pressed="false"><span>전송 실패</span><b>0</b></button></nav>
+      <div class="workspace">
+        <section class="match-panel"><header class="dd-history-head"><h3>최근 경기 <span data-count></span></h3><label>상태 <select data-filter><option value="all">전체</option><option value="pending">처리 대기</option><option value="Registered">이미 등록됨</option><option value="Sent">전송 완료</option><option value="Failed">전송 실패</option></select></label></header>
+          <div class="scroll-list"><table><thead><tr><th>영웅</th><th>경기 ID</th><th>모드 · 승패</th><th><button data-sort="game">게임 시각</button></th><th><button data-sort="sent">전송 시각</button></th><th>처리 상태</th></tr></thead><tbody data-matches></tbody></table></div>
+          <button class="dd-link" data-action="more-history" hidden>이전 경기 더 보기</button>
+          <small class="panel-foot" data-history-note></small></section>
+        <aside><h3>연결 및 설정</h3><section><button class="setting" data-dialog="api-dialog">Deadlock API <span>상세 ›</span></button><small data-api-state></small></section>
+          <section><svg class="ui-icon" aria-hidden="true"><use href="#ic-user"/></svg><b data-account-state>Steam 계정</b><small data-account></small><button class="dd-link" data-action="records">내 전적 열기 ↗</button></section>
+          <section><div class="live-setting"><button class="setting" data-dialog="live-dialog" aria-label="실시간 참조 감지 도움말"><span class="live-label">실시간 참조 <span class="live-label-end">감지 <span aria-hidden="true">ⓘ</span></span></span></button><input type="checkbox" role="switch" aria-label="실시간 참조 감지" data-live></div><small data-live-status></small></section>
+          <section><button class="setting" data-dialog="paths-dialog">수집 경로 <span>›</span></button><small data-path-mode></small></section>
+        </aside>
+      </div>
+    </main>
+    <footer class="bar" data-run>● 수집기 실행 중</footer>
+    <dialog class="popup" id="live-dialog" aria-labelledby="live-title">
+      <header><h3 id="live-title">실시간 참조 감지</h3><button data-close aria-label="닫기">×</button></header>
+      <div class="popup-body live-help">
+        <div class="live-help-status"><span>현재 설정</span><strong data-live-setting></strong></div>
+        <dl class="live-help-modes">
+          <dt>켰을 때</dt><dd>수집 중에는 실행 중인 Deadlock의 메모리를 읽어 내 경기 정보와 조회 키를 찾습니다. Deadlock에서 ‘모든 매치 기록 보기’를 누르고 원하는 경기가 있는 페이지까지 넘기세요. 수집기가 그 페이지에서 찾은 내 경기를 최근 경기 목록에 표시합니다.</dd>
+          <dt>껐을 때</dt><dd>게임 메모리 읽기가 중지됩니다. 자동 수집 중이면 Steam 캐시, 게임 로그, 리플레이 파일명에서는 계속 경기를 찾습니다.</dd>
+        </dl>
+        <section class="live-help-note"><h4>조회 키는 어디에 쓰이나요?</h4><p>Deadlock API가 경기 데이터를 찾을 때 씁니다. 전송 조건을 충족한 미등록 경기는 경기 번호, 서버 식별자와 확보한 조회 키를 API로 보냅니다.</p></section>
+      </div>
+    </dialog>
+    <dialog class="popup" id="api-dialog" aria-labelledby="api-title"><header><h3 id="api-title">API 연결 상세</h3><button data-close aria-label="닫기">×</button></header>
+      <div class="popup-body"><p data-api-detail></p><p data-api-note></p></div><footer><button class="dd-link" data-action="api-help">문제 해결</button><button class="dd-primary" data-action="health">연결 다시 확인</button></footer></dialog>
+    <dialog class="popup" id="paths-dialog" aria-labelledby="paths-title"><header><h3 id="paths-title">수집 경로</h3><button data-close aria-label="닫기">×</button></header><div class="popup-body"><p data-scan-time></p>        <div class="dd-cache-row">
+          <div class="dd-cache-location"><h3 id="dd-cache-title">Steam 캐시 폴더</h3><code data-folder>경로 확인 중</code></div>
+          <div class="dd-guide-actions">
+            <button type="button" class="dd-link" data-action="folder" disabled>폴더 열기</button>
+            <button type="button" class="dd-link" data-action="choose-folder">폴더 지정</button>
+            <button type="button" class="dd-link" data-action="auto-folder" hidden>자동 탐색</button>
+          </div>
+        </div>
+        <p class="dd-guide-note" data-cache-note aria-live="polite"></p>
+        <div data-game-sources></div></div>
+</dialog>
+    <dialog class="popup" id="match-dialog" aria-labelledby="match-title"><header><h3 id="match-title" data-detail-title>경기 상세</h3><button data-close aria-label="닫기">×</button></header>
+      <div class="popup-body"><dl data-details></dl></div><footer><button class="dd-primary" data-detail-retry>다시 확인</button></footer></dialog>
+    <dialog class="dd-manual dd-account-dialog" id="dd-account-dialog" aria-labelledby="dd-account-title">
+      <form method="dialog" data-account-form>
+        <header><h3 id="dd-account-title">Steam 계정 입력</h3><button type="button" data-close aria-label="닫기">×</button></header>
+        <label for="dd-account-input">SteamID64 또는 Steam 프로필 주소</label>
+        <input id="dd-account-input" maxlength="240" autocomplete="off" required>
+        <p data-account-error role="alert"></p>
+        <div class="dd-guide-actions"><button class="dd-primary" type="submit">전적 열기</button><button class="dd-link" type="button" data-account-close>닫기</button></div>
+      </form>
+    </dialog>
+    <p data-notice class="dd-notice" aria-live="polite"></p>
+  </section>
+</div>
+<style>
+.dd-preview {padding:22px clamp(5px,3.5vw,28px); }
+#dd-statcollector-preview {
+  color-scheme:light dark;
+  --surface:light-dark(#fbfbf8,#181b18); --chrome:light-dark(#ededE7,#20241f);
+  --ink:light-dark(#20261d,#f2f3eb); --quiet:light-dark(#535d51,#b4beb1);
+  --line:light-dark(#dce1d6,#3c453a); --signal:light-dark(#28613a,#a9d6a8);
+  --tint:light-dark(#e9f0e4,#252f25); --alert:light-dark(#9d441f,#f4b18c);
+  --button:light-dark(#263a2a,#d5e7ca); --button-ink:light-dark(#fff,#182417);
+  background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:13px;
+  overflow:hidden; font:14px/1.5 "Segoe UI","Malgun Gothic",system-ui,sans-serif;
+}
+#dd-statcollector-preview :is(h2,h3,p) {margin:0}
+#dd-statcollector-preview :is(.dd-chrome,.dd-footer,.dd-hero,.dd-monitor) {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#dd-statcollector-preview .dd-chrome {background:var(--chrome);padding:12px 20px;border-bottom:1px solid var(--line)}
+#dd-statcollector-preview .dd-header-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#dd-statcollector-preview .dd-manual {
+  --gold:light-dark(#785716,#e9c77f);
+  box-sizing:border-box;width:min(540px,calc(100% - 20px));height:min(464px,calc(100% - 20px));
+  max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface);color:var(--ink);overflow:hidden;
+  opacity:0;transform:scale(.96);
+  transition:opacity 180ms ease-out,transform 180ms ease-out,display 180ms allow-discrete,overlay 180ms allow-discrete;
+}
+#dd-statcollector-preview .dd-manual[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;opacity:1;transform:scale(1)}
+#dd-statcollector-preview .dd-manual::backdrop {background:rgb(13 16 12 / 0);backdrop-filter:blur(0);transition:background 180ms ease-out,backdrop-filter 180ms ease-out,display 180ms allow-discrete,overlay 180ms allow-discrete}
+#dd-statcollector-preview .dd-manual[open]::backdrop {background:rgb(13 16 12 / .66);backdrop-filter:blur(3px)}
+@starting-style {
+  #dd-statcollector-preview .dd-manual[open] {opacity:0;transform:scale(.96)}
+  #dd-statcollector-preview .dd-manual[open]::backdrop {background:rgb(13 16 12 / 0);backdrop-filter:blur(0)}
+}
+#dd-statcollector-preview :is(.dd-guide-button,.dd-guide-heading,.dd-guide-actions,.dd-guide-position) {display:inline-flex;align-items:center;gap:7px}
+#dd-statcollector-preview :is(.dd-guide-head,.dd-guide-footer) {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 17px;background:var(--chrome)}
+#dd-statcollector-preview .dd-guide-footer {border-top:1px solid var(--line);flex-wrap:wrap}
+#dd-statcollector-preview .dd-guide-footer .dd-guide-actions button {width:60px;height:32px;display:inline-grid;place-items:center;padding:0;font-size:13px;line-height:1}
+#dd-statcollector-preview [data-action=toggle]{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+[data-action=toggle] .play-mark,[data-paused] [data-action=toggle] .pause-mark{display:none}
+[data-paused] [data-action=toggle] .play-mark{display:inline}
+#dd-statcollector-preview .dd-guide-heading>svg {color:var(--gold)}
+#dd-statcollector-preview .dd-guide-head h3 {margin:0;font-size:19px}
+#dd-statcollector-preview :is(.dd-guide-head p,.dd-guide-note,.dd-guide-position) {color:var(--quiet);font-size:12px}
+#dd-statcollector-preview .dd-guide-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;border-bottom:1px solid var(--line);--tab:0}
+#dd-statcollector-preview .dd-guide-tabs::after {content:"";position:absolute;bottom:0;left:0;width:25%;height:2px;background:var(--gold);transform:translateX(calc(var(--tab) * 100%));transition:transform 180ms ease-out;pointer-events:none}
+#dd-statcollector-preview .dd-guide-tabs button {padding:9px 2px;border:0;border-radius:0;background:transparent;color:var(--quiet);font-size:13px}
+#dd-statcollector-preview .dd-guide-tabs button[aria-selected="true"] {color:var(--gold);font-weight:650}
+#dd-statcollector-preview .dd-guide-body {overflow:auto;scrollbar-color:var(--quiet) var(--surface);padding:12px 17px;overscroll-behavior:contain}
+#dd-statcollector-preview .dd-guide-body [role="tabpanel"]:not([hidden]) {animation:dd-guide-enter 180ms ease-out}
+@keyframes dd-guide-enter {from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+#dd-statcollector-preview .dd-guide-list {padding:0;margin:0;list-style:none;display:grid;gap:7px}
+#dd-statcollector-preview .dd-guide-list li {display:grid;grid-template-columns:19px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);transition:background 180ms ease-out,border-color 180ms ease-out}
+#dd-statcollector-preview .dd-guide-list li:hover {background:var(--chrome);border-color:var(--gold)}
+#dd-statcollector-preview .dd-guide-list li>svg {color:var(--gold)}
+#dd-statcollector-preview .dd-guide-list :is(p,li>span) {color:var(--quiet);font-size:12px}
+#dd-statcollector-preview .dd-flow li+li {position:relative;margin-top:10px}
+#dd-statcollector-preview .dd-flow li+li::before {content:"↓";position:absolute;left:13px;top:-18px;color:var(--gold)}
+#dd-statcollector-preview .dd-guide-note {margin-top:8px}
+#dd-statcollector-preview .dd-faq details {border-bottom:1px solid var(--line)}
+#dd-statcollector-preview .dd-faq summary {display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;padding:11px 0;cursor:pointer}
+#dd-statcollector-preview .dd-faq summary::-webkit-details-marker {display:none}
+#dd-statcollector-preview .dd-faq summary svg {flex:none;transition:transform 180ms ease-out}
+#dd-statcollector-preview .dd-faq details[open] summary svg {transform:rotate(180deg)}
+#dd-statcollector-preview .dd-faq p {color:var(--quiet);padding:0 0 10px;font-size:13px}
+#dd-statcollector-preview .dd-faq details::details-content {interpolate-size:allow-keywords;block-size:0;opacity:0;overflow:hidden;transition:block-size 180ms ease-out,opacity 180ms ease-out,content-visibility 180ms allow-discrete}
+#dd-statcollector-preview .dd-faq details[open]::details-content {block-size:auto;opacity:1}
+#dd-statcollector-preview :is(.dd-manual,.dd-guide-button) button,#dd-statcollector-preview .dd-guide-button {transition:background 180ms ease-out,border-color 180ms ease-out,color 180ms ease-out,transform 180ms ease-out}
+#dd-statcollector-preview :is(.dd-guide-button,.dd-manual .dd-link):hover {background:var(--tint);border-color:var(--quiet)}
+#dd-statcollector-preview :is(.dd-guide-button,.dd-manual button):active {transform:scale(.97)}
+@media(max-width:420px){#dd-statcollector-preview :is(.dd-guide-head,.dd-guide-body,.dd-guide-footer){padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){#dd-statcollector-preview .dd-guide-button,#dd-statcollector-preview .dd-manual,#dd-statcollector-preview .dd-manual::backdrop,#dd-statcollector-preview .dd-manual *,#dd-statcollector-preview .dd-manual *::after,#dd-statcollector-preview .dd-manual *::details-content{animation:none!important;transition:none!important}}
+#dd-statcollector-preview :is(.dd-brand,.dd-footer span,.dd-status) {display:inline-flex;align-items:center;gap:7px}
+#dd-statcollector-preview .dd-brand {font-weight:700;letter-spacing:-.025em}
+#dd-statcollector-preview .dd-brand-icon {display:block;flex:none;object-fit:contain}
+#dd-statcollector-preview .dd-domain {margin-left:-7px;color:var(--quiet);font-weight:500}
+#dd-statcollector-preview :is(.dd-demo,.dd-footer,.dd-hero p,.dd-monitor>span,th) {color:var(--quiet);font-size:12px}
+#dd-statcollector-preview .dd-content {padding:24px 22px 18px;display:grid;gap:21px}
+#dd-statcollector-preview h2 {font-size:27px;letter-spacing:-.055em;line-height:1.2;margin-bottom:6px}
+#dd-statcollector-preview h3 {font-size:15px;margin-bottom:9px}
+#dd-statcollector-preview button {font:inherit;border-radius:7px;cursor:pointer}
+#dd-statcollector-preview button:focus-visible {outline:2px solid var(--signal);outline-offset:3px}
+#dd-statcollector-preview .dd-primary {background:var(--button);color:var(--button-ink);border:1px solid transparent;padding:7px 12px;white-space:nowrap}
+#dd-statcollector-preview .dd-monitor {background:var(--tint);padding:11px 13px;border-radius:8px}
+#dd-statcollector-preview .dd-api {border-bottom:1px solid var(--line);padding-bottom:12px}
+#dd-statcollector-preview .dd-api summary {cursor:pointer}
+#dd-statcollector-preview .dd-api strong {color:var(--signal);margin-left:6px}
+#dd-statcollector-preview .dd-api p {margin:7px 0;color:var(--quiet);font-size:12px}
+#dd-statcollector-preview[data-api-offline] .dd-api strong {color:var(--alert)}
+#dd-statcollector-preview .dd-cache {border-bottom:1px solid var(--line);padding:0 0 13px}
+#dd-statcollector-preview .dd-cache-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px 14px}
+#dd-statcollector-preview .dd-cache-location {min-width:0}
+#dd-statcollector-preview .dd-cache h3 {display:flex;align-items:center;gap:7px;margin-bottom:3px;font-size:13px}
+#dd-statcollector-preview .dd-cache code {color:var(--quiet);font:12px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+#dd-statcollector-preview #dd-folder-preview {margin-top:9px;color:var(--quiet);font-size:12px}
+#dd-statcollector-preview .dd-light {width:8px;height:8px;border-radius:50%;background:var(--signal)}
+#dd-statcollector-preview[data-paused] .dd-light {background:var(--quiet)}
+#dd-statcollector-preview table {border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+#dd-statcollector-preview :is(th,td) {padding:8px 5px;border-bottom:1px solid var(--line)}
+#dd-statcollector-preview th {font-weight:500}
+#dd-statcollector-preview .dd-state {white-space:nowrap;font-size:12px}
+#dd-statcollector-preview .dd-done {color:var(--signal)}
+#dd-statcollector-preview .dd-skipped {color:var(--quiet)}
+#dd-statcollector-preview .dd-error {color:var(--alert)}
+#dd-statcollector-preview :is(.dd-retry,.dd-link) {background:transparent;color:var(--ink);border:1px solid var(--line);padding:4px 8px;font-size:12px}
+#dd-statcollector-preview .dd-retry {margin-left:6px}
+#dd-statcollector-preview .dd-footer {border-top:1px solid var(--line);padding:10px 22px;background:var(--chrome)}
+#dd-statcollector-preview .dd-account {display:grid;gap:3px}
+#dd-statcollector-preview .dd-account strong {display:flex;align-items:center;gap:7px;color:var(--signal);font-size:13px}
+#dd-statcollector-preview .dd-account code {color:var(--ink);font-variant-numeric:tabular-nums}
+#dd-statcollector-preview .dd-records {padding:10px 22px;border-top:1px solid var(--line);color:var(--quiet);font-size:12px}
+@media(max-width:420px){#dd-statcollector-preview .dd-content{padding:16px 12px} #dd-statcollector-preview :is(.dd-chrome,.dd-footer,.dd-records){padding-inline:12px} #dd-statcollector-preview .dd-retry{margin-left:2px}}
+@media(pointer:coarse){#dd-statcollector-preview button{min-height:44px}}
+html { color-scheme:dark; background:#181b18; }
+body { margin:0; }
+.dd-preview {padding:0}
+#dd-statcollector-preview {border:0;border-radius:0;min-height:100vh}
+#dd-statcollector-preview i[data-lucide] {display:inline-block;min-width:1.25em;text-align:center;font-style:normal}
+#dd-statcollector-preview i[data-lucide="book-open"]::before {content:"\1F4D6";font-variant-emoji:text}
+#dd-statcollector-preview i[data-lucide="x"]::before {content:"×"}
+#dd-statcollector-preview i[data-lucide="chevron-down"]::before {content:"⌄"}
+#dd-statcollector-preview i[data-lucide="play"]::before {content:"▷"}
+#dd-statcollector-preview i[data-lucide="pause"]::before {content:"Ⅱ"}
+#dd-statcollector-preview i[data-lucide="folder-open"]::before,#dd-statcollector-preview i[data-lucide="folder-search"]::before {content:"\1F4C2";font-variant-emoji:text}
+#dd-statcollector-preview i[data-lucide="gamepad-2"]::before {content:"\1F3AE";font-variant-emoji:text}
+#dd-statcollector-preview i[data-lucide="refresh-cw"]::before {content:"↻"}
+#dd-statcollector-preview i[data-lucide="external-link"]::before {content:"↗"}
+#dd-statcollector-preview i[data-lucide="list-checks"]::before {content:"✓"}
+#dd-statcollector-preview i[data-lucide="upload"]::before {content:"↑"}
+#dd-statcollector-preview i[data-lucide="globe"]::before {content:"◎"}
+#dd-statcollector-preview i[data-lucide="user-check"]::before {content:"✓"}
+#dd-statcollector-preview .dd-guide-heading>i {color:var(--gold)}
+#dd-statcollector-preview .dd-faq details[open] summary i {transform:rotate(180deg)}
+#dd-statcollector-preview .dd-faq summary i {transition:transform 180ms ease-out}
+#dd-statcollector-preview .dd-account-dialog {height:auto}
+#dd-statcollector-preview .dd-account-dialog[open] {display:block}
+#dd-statcollector-preview .dd-account-dialog form {padding:20px;display:grid;gap:9px}
+#dd-statcollector-preview .dd-account-dialog input {font:inherit;color:var(--ink);background:var(--chrome);border:1px solid var(--line);border-radius:6px;padding:8px}
+#dd-statcollector-preview [data-account-error] {min-height:1.5em;color:var(--alert)}
+#dd-statcollector-preview .dd-notice:not(:empty) {color:var(--alert);padding:10px 22px}
+#dd-statcollector-preview button:disabled {opacity:.5;cursor:default}
+#dd-statcollector-preview .dd-history-head,#dd-statcollector-preview .dd-source-row {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#dd-statcollector-preview .dd-history-head label,#dd-statcollector-preview [data-scan-time] {font-size:12px;color:var(--quiet)}
+#dd-statcollector-preview select {font:inherit;color:var(--ink);background:var(--chrome);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+#dd-statcollector-preview .dd-sources summary {cursor:pointer;font-weight:600}
+#dd-statcollector-preview [data-scan-time] {margin-left:8px;font-weight:400}
+#dd-statcollector-preview .dd-sources[open] summary {margin-bottom:10px}
+#dd-statcollector-preview .dd-source-row {padding-top:8px;margin-top:8px;border-top:1px solid var(--line)}
+#dd-statcollector-preview .dd-source-row code {display:block;color:var(--quiet);font-size:11px;overflow-wrap:anywhere}
+#dd-statcollector-preview .dd-monitor {border-left:3px solid var(--signal)}
+#dd-statcollector-preview .dd-status-note {display:block;color:var(--quiet);font-size:11px}
+</style>
+<script>const portraits = /*PORTRAITS*/{};</script>
+<script src="statcollector.js"></script>
+
+<style>
+html,body {height:100%;overflow:hidden;background:#141518}
+#dd-statcollector-preview {--surface:#202126;--chrome:#1b1c20;--ink:#f1ede5;--quiet:#a4a5ad;--line:#35363c;--signal:#83c9a2;--alert:#e18d89;--button:#dfbb8b;--button-ink:#201b15;--gold:#dfbb8b;--tint:#202126;color-scheme:dark;background:#141518;height:100dvh;min-height:0;display:flex;flex-direction:column}
+#dd-statcollector-preview * {box-sizing:border-box}
+#dd-statcollector-preview [hidden]{display:none!important}
+#dd-statcollector-preview .dd-chrome{height:48px;flex:none;padding:6px 16px}
+#dd-statcollector-preview .dd-content{display:flex;flex-direction:column;flex:1;min-height:0;gap:10px;padding:12px 16px}
+#dd-statcollector-preview .dd-monitor{flex:none;flex-wrap:nowrap;padding:8px 14px;border:1px solid var(--line);border-left:3px solid var(--signal)}
+#dd-statcollector-preview [data-status]{font-size:17px}
+#dd-statcollector-preview .dd-monitor small,#dd-statcollector-preview aside small{display:block;color:var(--quiet);font-size:12px}
+#dd-statcollector-preview[data-paused] .dd-monitor{border-left-color:#d8b775}
+
+.collection-label,#dd-statcollector-preview [data-action=scan]{display:inline-flex;align-items:center;gap:8px}
+.collection-icon{width:28px;height:28px;color:var(--signal);flex:none}
+.collection-icon .pause,[data-paused] .collection-icon .radar{display:none}
+[data-paused] .collection-icon .pause{display:inline;color:#d8b775}
+#dd-statcollector-preview:not([data-paused]) .radar{animation:radar-pulse 2.4s ease-in-out infinite}
+@keyframes radar-pulse{50%{opacity:.5}}
+.scan-glyph{display:none;transform-origin:12px 12px}
+#dd-statcollector-preview[data-busy]:not([data-paused]) .radar{display:none}
+#dd-statcollector-preview[data-busy]:not([data-paused]) .scan-glyph{display:inline;animation:refresh 1s linear infinite}
+@media(prefers-reduced-motion:reduce){#dd-statcollector-preview:not([data-paused]) .radar{animation:none}}
+.refresh-icon{display:block;width:16px;height:16px;flex:none;transform-box:view-box;transform-origin:50% 50%}
+#dd-statcollector-preview[data-manual-scan] .refresh-icon{animation:refresh .9s linear infinite}
+@keyframes refresh{to{transform:rotate(360deg)}}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#dd-statcollector-preview .summary button{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--quiet);padding:7px 12px;text-align:left;--tone:#a1a8b6}
+#dd-statcollector-preview .summary [data-group=pending]{--tone:#d8b775}
+#dd-statcollector-preview .summary [data-group=Sent]{--tone:#83c9a2}
+#dd-statcollector-preview .summary [data-group=Failed]{--tone:#e18d89}
+#dd-statcollector-preview .summary b{font-size:23px;color:var(--tone);font-variant-numeric:tabular-nums}
+#dd-statcollector-preview .summary button:is(:hover,[aria-pressed=true]){border-color:var(--tone)}
+.workspace{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(184px,24vw,250px);gap:10px}
+.workspace>section,.workspace>aside{min-width:0;min-height:0;background:#1c1d21;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.match-panel{display:flex;flex-direction:column}
+.dd-history-head,.panel-foot,.workspace aside{padding:9px 12px}
+.scroll-list{flex:1;overflow:auto;min-height:0;scrollbar-color:#4c4d54 #202126}
+#dd-statcollector-preview table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#dd-statcollector-preview th{position:sticky;top:0;background:#292a30;z-index:1;white-space:nowrap}
+#dd-statcollector-preview :is(td,th){text-align:left;padding:5px 7px;font-size:12px}
+#dd-statcollector-preview tbody tr[data-id]{height:52px;cursor:pointer}
+#dd-statcollector-preview tbody tr[data-id]:is(:hover,:focus-within){background:#302b24}
+#dd-statcollector-preview [data-sort],#dd-statcollector-preview .match-open,#dd-statcollector-preview .setting{background:none;border:0;color:inherit;font:inherit;padding:0}
+#dd-statcollector-preview th[aria-sort]:not([aria-sort=none]) button{color:#dfbb8b}
+.portrait{width:36px;height:36px;border-radius:5px;border:1px solid #414249;object-fit:cover;background:#292a30;display:inline-grid;place-items:center;color:#a1a8b6}
+.portrait:hover{border-color:#dfbb8b}
+.silhouette{background:radial-gradient(circle at 50% 32%,#797b83 0 17%,transparent 19%),radial-gradient(ellipse at 50% 90%,#797b83 0 32%,transparent 34%),#292a30}
+#dd-statcollector-preview [data-api-state]{color:#83c9a2}
+#dd-statcollector-preview[data-api-offline] [data-api-state]{color:#e18d89}
+#dd-statcollector-preview td small{display:block;color:var(--quiet);font-size:10px}
+.site-published{color:#83c9a2}.site-missing{color:#f3ae78}.site-unknown{color:#a4a5ad}
+.dd-done,.submitted{color:#83c9a2}.pending{color:#d8b775}
+.panel-foot,.bar{color:var(--quiet);font-size:11px;border-top:1px solid var(--line)}
+.bar{background:#1b1c20;padding:5px 16px;height:28px;flex:none}
+#dd-statcollector-preview aside{overflow-y:auto}
+aside section{padding:10px 0;border-top:1px solid var(--line)}
+#dd-statcollector-preview aside h3{margin-bottom:8px}
+#dd-statcollector-preview .setting{display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:600}
+.setting span{color:#dfbb8b}aside input{accent-color:#dfbb8b}aside .dd-link{margin-top:5px}
+#dd-statcollector-preview .popup{width:min(480px,90vw);max-height:85vh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid #45434a;border-radius:12px;padding:20px;overflow-wrap:anywhere}
+.popup header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.popup header button{color:var(--quiet);background:transparent;border:0;font-size:20px}
+.popup::backdrop{background:#0009;backdrop-filter:blur(2px)}
+.popup dl{display:grid;grid-template-columns:1fr 1.5fr;gap:7px}.popup dt{color:var(--quiet)}.popup dd{margin:0}
+#dd-statcollector-preview .dd-manual{width:min(640px,95vw);max-height:85vh}
+#dd-statcollector-preview .dd-notice:not(:empty){position:fixed;bottom:35px;left:50%;transform:translateX(-50%);background:#302b24;color:var(--ink);border-radius:7px;z-index:5}
+@media(max-height:530px){#dd-statcollector-preview .dd-content{padding:8px 12px;gap:6px}aside section{padding:5px 0}}
+.ui-icon{width:16px;height:16px;flex:none;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#dd-statcollector-preview .dd-monitor{background:linear-gradient(105deg,#24312d,#202126 50%);border-radius:8px}
+#dd-statcollector-preview[data-paused] .dd-monitor{background:linear-gradient(105deg,#332e24,#202126 50%)}
+.collection-icon{box-sizing:content-box!important;padding:5px;border-radius:7px;background:#18251f;border:1px solid #3c584b}
+[data-paused] .collection-icon{background:#2a261f;border-color:#62513d}
+#dd-statcollector-preview .summary button{position:relative;gap:5px;padding:9px 12px 12px;color:var(--ink);background:linear-gradient(120deg,#25262b,var(--surface));transition:border-color 160ms,background-color 160ms}
+#dd-statcollector-preview .summary button span{font-size:12px;font-weight:600}
+.summary .ui-icon{color:var(--tone)}
+.summary button::after{content:"";position:absolute;inset:auto 12px 5px;height:2px;border-radius:2px;background:linear-gradient(to right,var(--tone) var(--share,0%),#393b42 0)}
+#dd-statcollector-preview .summary [aria-pressed=true]{background:color-mix(in srgb,var(--tone) 12%,var(--surface))}
+#dd-statcollector-preview .dd-history-head{background:#232429;border-bottom:1px solid var(--line)}
+.dd-history-head h3,.workspace aside h3{font-size:15px}
+.dd-history-head [data-count]{font-size:12px;color:var(--quiet);font-weight:500}
+#dd-statcollector-preview select{background:var(--chrome);color:var(--ink);border:1px solid #484950;border-radius:5px;padding:3px 6px}
+#dd-statcollector-preview tr.selected{background:#332e27}
+tr[data-outcome=win]{--result:var(--signal)}
+tr[data-outcome=loss]{--result:#db9b7e}
+tr[data-outcome]:not([data-outcome=""]) td:first-child{box-shadow:inset 2px 0 var(--result)}
+#dd-statcollector-preview .match-open{font-weight:650;letter-spacing:.015em}
+td .dd-skipped::before,td .pending::before,td .dd-error::before{display:inline-block;margin-right:.35em}
+td .dd-skipped::before{content:"▤"}td .pending::before{content:"◷"}td .dd-error::before{content:"!"}
+#dd-statcollector-preview [data-action=more-history]{border-width:1px 0 0;border-radius:0;background:var(--surface);padding:5px}
+[data-action=more-history]::after{content:"⌄";padding-left:6px}
+.workspace aside section .ui-icon{color:var(--gold)}
+#dd-statcollector-preview aside button.setting{justify-content:flex-start;gap:1px;text-align:left;min-height:24px}
+aside .setting:not([data-dialog=live-dialog]) span{margin-left:auto}
+.live-setting .setting .live-label,.live-setting .setting .live-label-end{color:inherit}
+.live-label-end{white-space:nowrap}
+.live-setting{display:flex;align-items:center;gap:8px}
+.release-update{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:12px}
+[data-installed]{font-size:11px;color:var(--quiet);font-weight:500;letter-spacing:0;white-space:nowrap}
+@media(max-width:760px){.release-update [data-release-note]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+#dd-statcollector-preview :is(.dd-monitor .dd-guide-actions,#api-dialog footer)>button{display:inline-flex;align-items:center;justify-content:center;width:104px;height:34px;padding:0 8px;font-size:13px;white-space:nowrap}
+#dd-statcollector-preview [data-live]{appearance:none;flex:none;position:relative;width:36px;height:20px;margin:0;border-radius:12px;border:1px solid #676970;background:#414249;cursor:pointer}
+[data-live]::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;background:var(--ink);border-radius:50%;transition:transform 180ms}
+#dd-statcollector-preview [data-live]:checked{background:#aa8960;border-color:var(--gold)}
+[data-live]:checked::after{transform:translateX(16px)}
+#dd-statcollector-preview :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[data-api-state]::before{content:"●";font-size:9px;margin-right:5px}
+#dd-statcollector-preview .bar{color:var(--signal)}
+#dd-statcollector-preview[data-paused] .bar{color:var(--gold)}
+#dd-statcollector-preview .popup{padding:0;overflow:hidden;border-color:#56514a;background:#222429;box-shadow:0 18px 50px #0006;opacity:0;transform:scale(.98);transition:opacity 160ms,transform 160ms,display 160ms allow-discrete,overlay 160ms allow-discrete}
+#dd-statcollector-preview .popup[open]{display:flex;flex-direction:column;opacity:1;transform:none}
+#dd-statcollector-preview :is(#live-dialog,#dd-account-dialog){width:min(380px,92vw)}
+#dd-statcollector-preview #live-dialog{width:min(440px,92vw)}
+#live-dialog .live-help{display:grid;gap:16px;line-height:1.65}
+.live-help-status{display:flex;align-items:center;justify-content:space-between;color:var(--quiet);font-size:12px}
+.live-help-status strong{padding:2px 10px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.live-help-status strong[data-enabled]{border-color:#77664d;color:var(--gold);background:#302b24}
+#live-dialog .live-help-modes{grid-template-columns:auto minmax(0,1fr);column-gap:14px}
+#live-dialog .live-help-modes :is(dt,dd){padding:10px 0;font-size:13px}
+#live-dialog .live-help-modes dt{font-weight:650;color:var(--ink)}
+.live-help-note{border-left:2px solid var(--gold);padding:2px 12px;background:var(--surface)}
+.live-help-note h4{margin:0 0 3px;font-size:13px}
+.live-help-note p{font-size:12px;color:var(--quiet)}
+@starting-style{#dd-statcollector-preview .popup[open]{opacity:0;transform:translateY(4px) scale(.98)}}
+.popup header,.popup footer,.dd-account-dialog header{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px}
+.popup header,.popup footer{margin:0;padding:10px 16px;background:var(--chrome)}
+.popup header{border-bottom:1px solid var(--line)}
+.popup h3 .ui-icon{color:var(--gold)}
+.popup footer{justify-content:flex-end;border-top:1px solid var(--line)}
+.popup footer:has(>button:only-child[hidden]){display:none}
+.popup .popup-body{overflow:auto;overscroll-behavior:contain;padding:14px 16px;min-height:0}
+.popup header button,.dd-account-dialog header button{width:30px;height:30px;font-size:20px;color:var(--quiet);background:transparent;border:0}
+.popup::backdrop{background:rgb(8 9 12 /.68);backdrop-filter:blur(3px)}
+.popup dl{margin:0;grid-template-columns:minmax(82px,1fr) minmax(0,1.6fr);gap:0}
+.popup :is(dd,dt){padding:5px 0;border-bottom:1px solid var(--line)}
+.popup dd .portrait{vertical-align:middle}
+#dd-statcollector-preview .popup [data-api-detail]{border:1px solid var(--line);border-left:3px solid var(--signal);border-radius:6px;padding:9px 12px;margin-bottom:8px}
+#dd-statcollector-preview[data-api-offline] .popup [data-api-detail]{border-left-color:var(--alert)}
+.popup :is(.dd-source-row,.dd-cache-row){padding:9px;border:1px solid var(--line);border-radius:6px;margin:7px 0;background:var(--chrome)}
+.popup code{display:block;font-size:12px;color:var(--quiet);overflow-wrap:anywhere}
+#dd-statcollector-preview .dd-account-dialog form{max-height:85vh;overflow:auto}
+#dd-statcollector-preview :is(.popup-body,.scroll-list,aside,.dd-guide-body){scrollbar-width:thin;scrollbar-color:#54565f transparent}
+@media(max-width:720px){.summary{gap:5px}#dd-statcollector-preview .summary button{padding-inline:6px}.summary .ui-icon{width:13px;margin-right:3px}.workspace{grid-template-columns:minmax(0,1fr) 148px;gap:6px}#dd-statcollector-preview .workspace aside{padding-inline:7px}}
+@media(prefers-reduced-motion:reduce){#dd-statcollector-preview *{animation:none!important;transition:none!important}}
+</style>
+</body></html>

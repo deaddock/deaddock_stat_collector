@@ -1,0 +1,222 @@
+[
+  {
+    "id": 1,
+    "name": "인페르누스",
+    "image": "/draft-assets/1.webp"
+  },
+  {
+    "id": 2,
+    "name": "세븐",
+    "image": "/draft-assets/2.webp"
+  },
+  {
+    "id": 3,
+    "name": "빈딕타",
+    "image": "/draft-assets/3.webp"
+  },
+  {
+    "id": 4,
+    "name": "레이디 가이스트",
+    "image": "/draft-assets/4.webp"
+  },
+  {
+    "id": 6,
+    "name": "에이브럼스",
+    "image": "/draft-assets/6.webp"
+  },
+  {
+    "id": 7,
+    "name": "레이스",
+    "image": "/draft-assets/7.webp"
+  },
+  {
+    "id": 8,
+    "name": "맥기니스",
+    "image": "/draft-assets/8.webp"
+  },
+  {
+    "id": 10,
+    "name": "패러독스",
+    "image": "/draft-assets/10.webp"
+  },
+  {
+    "id": 11,
+    "name": "다이나모",
+    "image": "/draft-assets/11.webp"
+  },
+  {
+    "id": 12,
+    "name": "켈빈",
+    "image": "/draft-assets/12.webp"
+  },
+  {
+    "id": 13,
+    "name": "헤이즈",
+    "image": "/draft-assets/13.webp"
+  },
+  {
+    "id": 14,
+    "name": "홀리데이",
+    "image": "/draft-assets/14.webp"
+  },
+  {
+    "id": 15,
+    "name": "비밥",
+    "image": "/draft-assets/15.webp"
+  },
+  {
+    "id": 16,
+    "name": "칼리코",
+    "image": "/draft-assets/16.webp"
+  },
+  {
+    "id": 17,
+    "name": "그레이 탈론",
+    "image": "/draft-assets/17.webp"
+  },
+  {
+    "id": 18,
+    "name": "모와 크릴",
+    "image": "/draft-assets/18.webp"
+  },
+  {
+    "id": 19,
+    "name": "쉬브",
+    "image": "/draft-assets/19.webp"
+  },
+  {
+    "id": 20,
+    "name": "아이비",
+    "image": "/draft-assets/20.webp"
+  },
+  {
+    "id": 25,
+    "name": "워든",
+    "image": "/draft-assets/25.webp"
+  },
+  {
+    "id": 27,
+    "name": "야마토",
+    "image": "/draft-assets/27.webp"
+  },
+  {
+    "id": 31,
+    "name": "래쉬",
+    "image": "/draft-assets/31.webp"
+  },
+  {
+    "id": 35,
+    "name": "비스쿠스",
+    "image": "/draft-assets/35.webp"
+  },
+  {
+    "id": 50,
+    "name": "포켓",
+    "image": "/draft-assets/50.webp"
+  },
+  {
+    "id": 52,
+    "name": "미라지",
+    "image": "/draft-assets/52.webp"
+  },
+  {
+    "id": 58,
+    "name": "바이퍼",
+    "image": "/draft-assets/58.webp"
+  },
+  {
+    "id": 60,
+    "name": "싱클레어",
+    "image": "/draft-assets/60.webp"
+  },
+  {
+    "id": 63,
+    "name": "미나",
+    "image": "/draft-assets/63.webp"
+  },
+  {
+    "id": 64,
+    "name": "드리프터",
+    "image": "/draft-assets/64.webp"
+  },
+  {
+    "id": 65,
+    "name": "베네터",
+    "image": "/draft-assets/65.webp"
+  },
+  {
+    "id": 66,
+    "name": "빅터",
+    "image": "/draft-assets/66.webp"
+  },
+  {
+    "id": 67,
+    "name": "페이지",
+    "image": "/draft-assets/67.webp"
+  },
+  {
+    "id": 69,
+    "name": "도어맨",
+    "image": "/draft-assets/69.webp"
+  },
+  {
+    "id": 72,
+    "name": "빌리",
+    "image": "/draft-assets/72.webp"
+  },
+  {
+    "id": 76,
+    "name": "그레이브즈",
+    "image": "/draft-assets/76.webp"
+  },
+  {
+    "id": 77,
+    "name": "아폴로",
+    "image": "/draft-assets/77.webp"
+  },
+  {
+    "id": 78,
+    "name": "데드맨 대니",
+    "image": "/draft-assets/78.webp"
+  },
+  {
+    "id": 79,
+    "name": "렘",
+    "image": "/draft-assets/79.webp"
+  },
+  {
+    "id": 80,
+    "name": "실버",
+    "image": "/draft-assets/80.webp"
+  },
+  {
+    "id": 81,
+    "name": "셀레스트",
+    "image": "/draft-assets/81.webp"
+  },
+  {
+    "id": 84,
+    "name": "랫 킹",
+    "image": "/draft-assets/84.webp"
+  },
+  {
+    "id": 85,
+    "name": "솔로몬",
+    "image": "/draft-assets/85.webp"
+  },
+  {
+    "id": 86,
+    "name": "바이올렛",
+    "image": "/draft-assets/86.webp"
+  },
+  {
+    "id": 87,
+    "name": "너스 해로우",
+    "image": "/draft-assets/87.webp"
+  },
+  {
+    "id": 88,
+    "name": "바바",
+    "image": "/draft-assets/88.webp"
+  }
+]
