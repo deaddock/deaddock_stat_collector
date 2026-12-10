@@ -68,8 +68,11 @@ internal static class Smoke
         decoder.Begin(42,11);
         decoder.Extract(reply,reply.Length);
         decoder.Extract(other,other.Length);
+        Require(decoder.OwnPageRequests == 0, "Ignore page activity for another account");
         Require(decoder.Found.Count==0,"Another profile must never supply candidates");
         decoder.Extract(own,own.Length);
+        decoder.Extract(own,own.Length);
+        Require(decoder.OwnPageRequests == 1, "Repeated reads of the same request do not extend fast scanning");
         Require(decoder.Found.Count==1 && decoder.Found[123].Outcome=="승리" && decoder.Found[123].Mode=="Street Brawl","Discover unindexed match from a correlated history page");
         decoder.Begin(42,12);
         decoder.Extract(reply,reply.Length);
@@ -198,8 +201,38 @@ internal static class Smoke
         finally { File.Delete(Path.Combine(directory,"release-check-semver.txt")); Directory.Delete(directory); }
     }
 
+    private static void VerifySteamLaunchOptions()
+    {
+        string head = "\"UserLocalConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"apps\" { ";
+        string tail = " } } } } }";
+        string other = "\"99\" { \"LaunchOptions\" \"-other\" } ";
+        string prefix = head + other + "\"1422450\" { \"nested\" { \"LaunchOptions\" \"keep\" } ";
+        string before = prefix + "\"LaunchOptions\" \"-novid -condebug_test\"" + " }" + tail;
+        string after = SteamLaunchOptions.WithFlag(before);
+        Require(after == before.Replace("-condebug_test", "-condebug_test -condebug"), "Only target launch arguments change");
+        Require(SteamLaunchOptions.WithFlag(after) == after, "Launch flag is idempotent");
+        Require(SteamLaunchOptions.WithFlag(before.Replace("-novid -condebug_test", "wrapper %command% | tee log")).Contains("%command% -condebug |"), "Flag follows wrapped command");
+        foreach (string input in new[]{prefix + " }" + tail, head + other + tail})
+        {
+            string result = SteamLaunchOptions.WithFlag(input);
+            Require(result.Contains(other) && result.Contains("-condebug") && result == SteamLaunchOptions.WithFlag(result), "Missing option or app created once");
+        }
+        string file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, before, new UTF8Encoding(true));
+            Require(SteamLaunchOptions.EnsureFile(file) && File.ReadAllText(file) == after && !SteamLaunchOptions.EnsureFile(file), "Atomic launch options update");
+            File.WriteAllText(file, before + "{");
+            try { SteamLaunchOptions.EnsureFile(file); throw new Exception("Invalid config accepted"); }
+            catch (InvalidDataException) { Require(File.ReadAllText(file) == before + "{", "Malformed config preserved"); }
+        }
+        finally { File.Delete(file); }
+        Console.WriteLine("Steam launch options: preservation, wrappers, missing keys, repeated launch and malformed config passed.");
+    }
+
     private static void Main()
     {
+        VerifySteamLaunchOptions();
         VerifyDailyUpdates();
         VerifyMatchEnd();
         CheckGamePage();

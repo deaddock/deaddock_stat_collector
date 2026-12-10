@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -67,6 +67,7 @@ internal sealed partial class Statcollector : Form
     private bool historyRequested, manualHistoryRequested;
     private DateTime historyFetched;
     private bool restoredHistory;
+    private readonly SteamLaunchOptions launchOptions = new SteamLaunchOptions();
     private bool idle;
     private uint schedulingAccount;
 
@@ -649,10 +650,14 @@ internal sealed partial class Statcollector : Form
                         .GroupBy(id => pages[id].Start).Where(g => g.Count() == 1).ToDictionary(g => g.Key,g => new KeyValuePair<long,int>(g.First(),pages[g.First()].Duration))
                         : null;
                     var decoder = pageDecoder;
+                    long previousRequests = decoder.OwnPageRequests;
                     var replies = await Task.Run(() => memory.Scan(session, () => !paused && !token.IsCancellationRequested,
                         active => pageReader.Scan(games, noReplayIds, active, decoder, account, quiet, targets)), token);
                     if (memory.Session == session && !paused && account == pageDecoder.Owner && account == pageAccount && account == GetAccount())
                     {
+                        // An account-matched history request also signals pagination when console logging is off.
+                        if (decoder.OwnPageRequests > previousRequests)
+                            fastPagesUntil = DateTime.Now.AddMinutes(2);
                         var fresh = pageDecoder.Found.Where(p => !pages.ContainsKey(p.Key) ||
                             (pages[p.Key].Duration==0 && p.Value.Duration>0 && pages[p.Key].Start==p.Value.Start && pages[p.Key].Hero==p.Value.Hero)).ToArray();
                         bool recovered = false;
@@ -808,6 +813,8 @@ internal sealed partial class Statcollector : Form
         try
         {
             SelectHistoryAccount(GetAccount());
+            string launchNotice = await Task.Run(() => launchOptions.Check(historyAccount));
+            if (launchNotice != null) Notify(launchNotice);
             if (manual) manualHistoryRequested = true;
             UpdatePolling(priority);
             if (DateTime.UtcNow >= nextHealth && DateTime.UtcNow >= api.RetryAt)

@@ -66,7 +66,7 @@ try {
 $exe = Join-Path $stage 'deaddockStatcollector.exe'
 $core = Join-Path $stage $components['lib/net462/Microsoft.Web.WebView2.Core.dll']
 $forms = Join-Path $stage $components['lib/net462/Microsoft.Web.WebView2.WinForms.dll']
-$sources = @('Statcollector.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'SteamCache.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sources = @('Statcollector.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'SteamCache.cs', 'SteamLaunchOptions.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$core" "/r:$forms" "/resource:$page,Statcollector.html" "/win32icon:$icon" "/out:$exe" $sources
 if ($LASTEXITCODE -ne 0) { throw 'Statcollector build failed.' }
 

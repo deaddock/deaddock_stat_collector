@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -35,7 +35,7 @@ internal sealed class SteamCache : IDisposable
             .FirstOrDefault(path => path != null);
     }
 
-    private static IEnumerable<string> InstallationFolders()
+    internal static IEnumerable<string> InstallationFolders()
     {
         foreach (var process in Process.GetProcessesByName("steam"))
         {

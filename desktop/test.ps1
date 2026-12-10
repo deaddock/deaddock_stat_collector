@@ -6,7 +6,7 @@ $stage = Join-Path $PSScriptRoot 'dist\app'
 $core = Join-Path $stage 'Microsoft.Web.WebView2.Core.dll'
 $forms = Join-Path $stage 'Microsoft.Web.WebView2.WinForms.dll'
 $runner = Join-Path $stage 'Smoke.exe'
-$sources = @('Statcollector.cs', 'SteamCache.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'tests\Smoke.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sources = @('Statcollector.cs', 'SteamCache.cs', 'SteamLaunchOptions.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'tests\Smoke.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $compiler /nologo /target:exe /platform:x64 /main:Smoke /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$core" "/r:$forms" "/out:$runner" $sources
 if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
 & $runner

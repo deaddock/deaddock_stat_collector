@@ -13,7 +13,7 @@ using System.Web.Script.Serialization;
 
 internal sealed class ReleaseUpdates : IDisposable
 {
-    internal const string CurrentTag = "v0.1.0-beta.1";
+    internal const string CurrentTag = "v0.1.0-beta.2";
     internal const string Releases = "https://github.com/deaddock/deaddock_stat_collector/releases";
     private const string Latest = "https://api.github.com/repos/deaddock/deaddock_stat_collector/releases?per_page=100";
     private readonly HttpClient client;

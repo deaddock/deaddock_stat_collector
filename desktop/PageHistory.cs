@@ -37,12 +37,14 @@ internal sealed class PageHistory
     internal uint Owner { get { return owner; } }
     private uint owner;
     private int process;
+    internal long OwnPageRequests { get; private set; }
 
     internal void Begin(uint account, int pid)
     {
         if (owner != account || process != pid)
         {
             ownRequests.Clear(); replies.Clear(); Found.Clear();
+            OwnPageRequests = 0;
             owner = account; process = pid;
         }
     }
@@ -107,7 +109,7 @@ internal sealed class PageHistory
                 ulong account;
                 if(b[pos++]!=8 || !Var(b,ref pos,size,out account) || account!=owner || owner==0) continue;
                 if(ownRequests.Count>=2048 && !ownRequests.Contains(job)) ownRequests.Clear();
-                ownRequests.Add(job);
+                if (ownRequests.Add(job)) OwnPageRequests++;
             }
             else
             {
