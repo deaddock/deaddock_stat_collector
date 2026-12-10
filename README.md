@@ -11,9 +11,9 @@ Deadlock 경기 기록을 감지하고, Deadlock API에 등록되지 않은 경�
 3. 이전 경기도 확인하려면 **실시간 참조 감지**를 켜고 Deadlock에서 **모든 매치 기록 보기**를 누른 뒤 원하는 경기가 있는 페이지까지 넘기세요. 해당 페이지에서 감지한 경기가 수집기 목록에 표시됩니다.
 4. 이미 등록된 경기는 목록에서 상태를 확인할 수 있습니다. API 미등록이 확인되고 전송 조건을 충족한 경기만 전송합니다. 등록 후 사이트에 표시되기까지 시간이 걸릴 수 있습니다.
 
-경기 로그를 기록하려면 수집기에서 **연결 및 설정 → ▶ Deadlock 실행**을 누르세요. Steam에 저장한 기존 시작 옵션을 사용하고, `-condebug`가 없으면 이번 실행에만 추가합니다. Steam 속성에 저장된 값은 그대로 유지됩니다. 이미 게임 중이면 경기를 마친 뒤 Deadlock을 종료하고 버튼을 누르세요.
+**연결 및 설정 → ▶ Deadlock 실행**을 누르세요. Steam 속성 창을 열지 않고 이번 실행에만 `-condebug`를 전달합니다. Steam에 저장된 시작 옵션은 그대로 유지됩니다. Steam에서 직접 실행하면 기존에 저장한 옵션이 적용됩니다. 게임이 이미 실행 중이면 종료한 뒤 이 버튼으로 다시 실행하세요.
 
-**beta.1에서 업데이트하려면** [beta.2 릴리스](https://github.com/deaddock/deaddock_stat_collector/releases/tag/v0.1.0-beta.2)에서 EXE 또는 ZIP을 직접 다운로드해 실행하세요.
+**beta.1에서 업데이트하려면** [GitHub 릴리스 목록](https://github.com/deaddock/deaddock_stat_collector/releases)에서 EXE 또는 ZIP을 직접 다운로드해 실행하세요.
 
 ## 시스템 요구 사항
 
