@@ -23,6 +23,8 @@ internal sealed class SiteRecords : IDisposable
     internal readonly HashSet<long> ConfirmedApi = new HashSet<long>();
     private readonly Dictionary<Tuple<uint,long>,Tuple<bool,DateTime>> listed = new Dictionary<Tuple<uint,long>,Tuple<bool,DateTime>>();
     private DateTime nextListRequest;
+    // Scheduling is separate from the two-minute evidence used to authorize uploads.
+    private readonly Dictionary<Tuple<uint,long>,Tuple<int,DateTime>> listRetries = new Dictionary<Tuple<uint,long>,Tuple<int,DateTime>>();
     private readonly HashSet<Tuple<uint,long>> tracking = new HashSet<Tuple<uint,long>>();
     internal bool WasListed(uint account, long id)
     {
@@ -52,20 +54,33 @@ internal sealed class SiteRecords : IDisposable
         return State(id) == "반영됨" ? "상세 확인 · 목록 미확인" : "목록 미확인";
     }
 
-    internal async Task CheckList(uint account, IEnumerable<long> candidates, CancellationToken token)
+    internal async Task CheckList(uint account, IEnumerable<long> candidates, CancellationToken token, bool manual = false)
     {
         if (account == 0 || utcNow() < nextListRequest || utcNow() < backoff) return;
         var ids = candidates.Distinct().Where(id => {
             Tuple<bool,DateTime> e;
-            return !listed.TryGetValue(Tuple.Create(account,id),out e) || (!e.Item1 && e.Item2 <= utcNow());
-        }).OrderBy(id => {
+            Tuple<int,DateTime> retry;
+            var key = Tuple.Create(account,id);
+            if (listed.TryGetValue(key,out e) && (e.Item1 || e.Item2 > utcNow())) return false;
+            return manual || (RecentMatch != null && RecentMatch(id)) ||
+                !listRetries.TryGetValue(key,out retry) || retry.Item2 <= utcNow();
+        }).OrderByDescending(id => RecentMatch != null && RecentMatch(id)).ThenBy(id => {
             Tuple<bool,DateTime> e;
             return listed.TryGetValue(Tuple.Create(account,id),out e) ? e.Item2 : DateTime.MinValue;
         }).Take(20).ToArray();
         if (ids.Length == 0) return;
         nextListRequest = utcNow().AddMinutes(2);
+        foreach (long id in ids) {
+            var key = Tuple.Create(account,id);
+            Tuple<int,DateTime> previous;
+            int delay = !listRetries.TryGetValue(key,out previous) || (RecentMatch != null && RecentMatch(id))
+                ? 2 : previous.Item1 < 8 ? previous.Item1 * 2 : previous.Item1 == 8 ? 15 : 30;
+            listRetries[key] = Tuple.Create(delay,utcNow().AddMinutes(delay));
+        }
+        dirty = true;
         try {
             using (var response = await client.GetAsync("players/" + account + "/history?matches=" + String.Join(",", ids), token)) {
+                ApplyBackoff(response);
                 if (!response.IsSuccessStatusCode) return;
                 var obj = new JavaScriptSerializer().DeserializeObject(await response.Content.ReadAsStringAsync()) as Dictionary<string,object>;
                 object raw;
@@ -78,7 +93,10 @@ internal sealed class SiteRecords : IDisposable
                 }
                 foreach (long id in ids) {
                     bool visible = found.Contains(id);
-                    if (visible) tracking.Remove(Tuple.Create(account,id));
+                    if (visible) {
+                        tracking.Remove(Tuple.Create(account,id));
+                        listRetries.Remove(Tuple.Create(account,id));
+                    }
                     listed[Tuple.Create(account,id)] = Tuple.Create(visible,visible ? utcNow().AddDays(1) : utcNow().AddMinutes(2));
                 }
                 dirty = true;
@@ -106,6 +124,15 @@ internal sealed class SiteRecords : IDisposable
                 long id, ticks, start;
                 int delay, hero;
                 uint account;
+                if (f.Length == 2 && f[0] == "list-request" && long.TryParse(f[1],out ticks) && ValidTicks(ticks)) {
+                    nextListRequest = new DateTime(ticks,DateTimeKind.Utc); continue;
+                }
+                if (f.Length == 5 && f[0] == "list-retry" && uint.TryParse(f[1],out account) && account > 0 &&
+                    long.TryParse(f[2],out id) && id > 0 && int.TryParse(f[3],out delay) &&
+                    (delay == 2 || delay == 4 || delay == 8 || delay == 15 || delay == 30) &&
+                    long.TryParse(f[4],out ticks) && ValidTicks(ticks)) {
+                    listRetries[Tuple.Create(account,id)] = Tuple.Create(delay,new DateTime(ticks,DateTimeKind.Utc)); continue;
+                }
                 if (f.Length == 3 && f[0] == "track" && uint.TryParse(f[1],out account) && account > 0 &&
                     long.TryParse(f[2],out id) && id > 0) { tracking.Add(Tuple.Create(account,id)); continue; }
                 if (f.Length == 5 && f[0] == "list" && uint.TryParse(f[1],out account) && account > 0 &&
@@ -147,6 +174,9 @@ internal sealed class SiteRecords : IDisposable
             using (var writer = new StreamWriter(temp, false))
             {
                 writer.WriteLine("backoff\t" + backoff.Ticks);
+                writer.WriteLine("list-request\t" + nextListRequest.Ticks);
+                foreach (var p in listRetries)
+                    writer.WriteLine(String.Join("\t","list-retry",p.Key.Item1,p.Key.Item2,p.Value.Item1,p.Value.Item2.Ticks));
                 foreach (var p in tracking) writer.WriteLine(String.Join("\t","track",p.Item1,p.Item2));
                 foreach (var p in listed.Where(p => p.Value.Item1 || p.Value.Item2 > utcNow()))
                     writer.WriteLine(String.Join("\t","list",p.Key.Item1,p.Key.Item2,p.Value.Item1 ? 1 : 0,p.Value.Item2.Ticks));
@@ -181,13 +211,28 @@ internal sealed class SiteRecords : IDisposable
     {
         utcNow = clock ?? (() => DateTime.UtcNow);
         client = new HttpClient(handler) { BaseAddress = new Uri("https://deaddock.com/api/deadlock/"), Timeout = TimeSpan.FromSeconds(8) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("deaddockStatcollector/" + ReleaseUpdates.CurrentTag.TrimStart('v'));
     }
     // The standalone .NET Framework host otherwise negotiates SSL3/TLS 1.0 on older defaults.
     internal SiteRecords() : this(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false,
         AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
         SslProtocols = SslProtocols.Tls12 }) { }
     internal string State(long id) { return states.ContainsKey(id) ? states[id] : "미확인"; }
-    internal void Prioritize(long id) { if (State(id) != "반영됨") next.Remove(id); }
+    internal void Prioritize(long id) {
+        if (State(id) != "반영됨") next.Remove(id);
+        foreach (var key in listRetries.Keys.Where(key => key.Item2 == id).ToArray()) listRetries.Remove(key);
+        dirty = true;
+    }
+    private void ApplyBackoff(HttpResponseMessage response)
+    {
+        if ((int)response.StatusCode != 429 && (int)response.StatusCode != 503) return;
+        var retry = response.Headers.RetryAfter;
+        DateTime until = retry != null && retry.Date.HasValue ? retry.Date.Value.UtcDateTime :
+            utcNow().Add(retry != null && retry.Delta.HasValue ? retry.Delta.Value : TimeSpan.FromMinutes(2));
+        if (until <= utcNow()) until = utcNow().AddMinutes(2);
+        if (until > backoff) backoff = until;
+        dirty = true;
+    }
     internal bool Due(long id) { return utcNow() >= backoff && (!next.ContainsKey(id) || utcNow() >= next[id]); }
 
     internal async Task<string> Check(long id, CancellationToken token, bool beforeSend = false, bool urgent = false)
@@ -200,9 +245,7 @@ internal sealed class SiteRecords : IDisposable
             {
                 if ((int)response.StatusCode == 429 || (int)response.StatusCode == 503)
                 {
-                    var retry = response.Headers.RetryAfter;
-                    backoff = retry != null && retry.Date.HasValue ? retry.Date.Value.UtcDateTime :
-                        utcNow().Add(retry != null && retry.Delta.HasValue ? retry.Delta.Value : TimeSpan.FromMinutes(2));
+                    ApplyBackoff(response);
                 }
                 else if (response.IsSuccessStatusCode || (int)response.StatusCode == 404)
                 {

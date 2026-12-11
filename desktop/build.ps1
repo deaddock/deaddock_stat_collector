@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidatePattern('^[A-Za-z0-9-]+\.exe$')][string]$StandaloneName = 'deaddockStatcollector.exe',
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist')
 )
@@ -63,19 +63,23 @@ try {
     $writer.Write($png)
 } finally { $writer.Dispose() }
 
+$updateSource = Join-Path $PSScriptRoot 'AppUpdate.cs'
+$helper = Join-Path $stage 'UpdateHelper.exe'
+& $compiler /nologo /target:winexe /main:UpdateHelper /platform:x64 /codepage:65001 /optimize+ /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$helper" $updateSource
+if ($LASTEXITCODE -ne 0) { throw 'Update helper build failed.' }
 $exe = Join-Path $stage 'deaddockStatcollector.exe'
 $core = Join-Path $stage $components['lib/net462/Microsoft.Web.WebView2.Core.dll']
 $forms = Join-Path $stage $components['lib/net462/Microsoft.Web.WebView2.WinForms.dll']
-$sources = @('Statcollector.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'SteamCache.cs', 'SteamLaunchOptions.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
-& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /r:System.Runtime.dll /r:System.Runtime.WindowsRuntime.dll "/r:$env:WINDIR/System32/WinMetadata/Windows.Foundation.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Globalization.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Graphics.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Media.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Storage.winmd" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$core" "/r:$forms" "/resource:$page,Statcollector.html" "/win32icon:$icon" "/out:$exe" $sources
+$sources = @('Statcollector.cs', 'DeadlockApi.cs', 'EmbeddedPage.cs', 'HistorySnapshot.cs', 'ReleaseUpdates.cs', 'AppUpdate.cs', 'SteamCache.cs', 'SteamLaunchOptions.cs', 'GameFiles.cs', 'PageHistory.cs', 'LiveReplay.cs', 'SiteRecords.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+& $compiler /nologo /target:winexe /main:Statcollector /platform:x64 /codepage:65001 /optimize+ /r:System.Runtime.dll /r:System.Runtime.WindowsRuntime.dll "/r:$env:WINDIR/System32/WinMetadata/Windows.Foundation.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Globalization.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Graphics.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Media.winmd" "/r:$env:WINDIR/System32/WinMetadata/Windows.Storage.winmd" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$core" "/r:$forms" "/resource:$page,Statcollector.html" "/win32icon:$icon" "/out:$exe" $sources
 if ($LASTEXITCODE -ne 0) { throw 'Statcollector build failed.' }
 
 $zip = Join-Path $dist 'deaddockStatcollector-Windows-x64.zip'
-$package = @($exe) + @($components.Values | ForEach-Object { Join-Path $stage $_ })
+$package = @($exe, $helper) + @($components.Values | ForEach-Object { Join-Path $stage $_ })
 $standalone = Join-Path $dist $StandaloneName
 $resources = @($package | ForEach-Object { "/resource:$_,$(Split-Path -Leaf $_),private" })
 $launcher = Join-Path $PSScriptRoot 'Launcher.cs'
-& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /r:System.Windows.Forms.dll "/win32icon:$icon" "/out:$standalone" $resources $launcher
+& $compiler /nologo /target:winexe /main:Launcher /platform:x64 /codepage:65001 /optimize+ /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll "/win32icon:$icon" "/out:$standalone" $resources $launcher $updateSource
 if ($LASTEXITCODE -ne 0) { throw 'Standalone Statcollector build failed.' }
 $zipStream = [IO.File]::Create($zip)
 $bundle = New-Object IO.Compression.ZipArchive ($zipStream, [IO.Compression.ZipArchiveMode]::Create)

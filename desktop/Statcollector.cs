@@ -299,6 +299,31 @@ internal sealed partial class Statcollector : Form
     }
 
     private readonly SemaphoreSlim manualUpdate = new SemaphoreSlim(0, 1);
+    private bool installingUpdate;
+    private async Task InstallUpdate()
+    {
+        if(installingUpdate) return;
+        installingUpdate=true;
+        bool wasPaused=paused;
+        string folder=null;
+        Send(new {type="update-install", busy=true, text="새 버전을 다운로드하고 검증하는 중입니다."});
+        try {
+            folder=await AppUpdate.Prepare(availableRelease,exit.Token);
+            paused=true;
+            while(busy) await Task.Delay(100,exit.Token);
+            if(!site.Flush()) throw new IOException("수집 상태를 저장하지 못했습니다.");
+            File.WriteAllText(Environment.GetEnvironmentVariable(AppUpdate.RequestVariable),folder);
+            Environment.ExitCode=42;
+            Close();
+        } catch(Exception error) {
+            paused=wasPaused;
+            if(folder!=null) {try {Directory.Delete(folder,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}}
+            if(!exit.IsCancellationRequested) {
+                Notify("업데이트하지 못했습니다. 기존 버전을 계속 사용합니다. " + error.Message);
+                Send(new {type="update-install",busy=false,text="업데이트 실패 · 기존 버전 유지"});
+            }
+        } finally {installingUpdate=false;}
+    }
     private async void WatchUpdates()
     {
         var token = exit.Token;
@@ -346,6 +371,8 @@ internal sealed partial class Statcollector : Form
             timer.Start();
             WatchEndLog();
             WatchUpdates();
+            string updateReady=Environment.GetEnvironmentVariable(AppUpdate.ReadyVariable);
+            if(!String.IsNullOrEmpty(updateReady)) File.WriteAllText(updateReady,ReleaseUpdates.CurrentTag);
             await Refresh();
         }
         else if (message == "release-check")
@@ -353,7 +380,7 @@ internal sealed partial class Statcollector : Form
             if (manualUpdate.CurrentCount == 0) manualUpdate.Release();
         }
         else if (message == "release-download" && availableRelease != null)
-            Launch(ReleaseUpdates.Releases, null);
+            await InstallUpdate();
         else if (message == "more-history" && moreHistory)
         {
             historyLimit += 20;
@@ -1025,7 +1052,7 @@ internal sealed partial class Statcollector : Form
                 if (queuedEnd!=0) break;
             }
             if (!paused && queuedEnd==0)
-                await site.CheckList(scanAccount, active, token);
+                await site.CheckList(scanAccount, active, token, manual);
             if (apiStatus != "연결 정상" || DateTime.UtcNow < nextRequests || DateTime.UtcNow < api.RetryAt) return;
             var accepted = recent.Where(p => p.Value.Result == MatchResult.Sent && !indexed.Contains(p.Key) &&
                 (IsUrgent(p.Key) || !accountHistory.ContainsKey(p.Key) || pages.ContainsKey(p.Key)) && (!nextIndexCheck.ContainsKey(p.Key) || nextIndexCheck[p.Key] <= DateTime.UtcNow))

@@ -280,6 +280,11 @@
       $('[data-installed]').textContent = data.tag;
       return;
     }
+    if (data.type === 'update-install') {
+      $('[data-action="release-download"]').disabled = data.busy;
+      $('[data-release-note]').textContent = data.text;
+      return;
+    }
     if (data.type === 'release-checking') { releaseState = 'checking'; return; }
     if (data.type === 'release') {
       const button = $('[data-action="release-download"]');
@@ -287,7 +292,7 @@
       const note = $('[data-release-note]');
       if (button.dataset.tag !== (data.tag || '')) note.textContent = '';
       button.dataset.tag = data.tag || '';
-      button.title = data.tag ? data.tag + ' · GitHub 릴리스 열기' : '';
+      button.title = data.tag ? data.tag + ' · 다운로드 후 업데이트 및 재실행' : '';
       if (data.announce && data.tag) note.textContent = '새 버전 ' + data.tag;
       if (waitingForRelease && data.manual) { waitingForRelease = false; showReleaseResult(); }
       return;

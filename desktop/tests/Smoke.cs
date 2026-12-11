@@ -18,6 +18,7 @@ internal static class Smoke
         internal readonly Queue<HttpResponseMessage> Replies = new Queue<HttpResponseMessage>();
         internal readonly List<string> Actions = new List<string>();
         internal string Payload;
+        internal string UserAgent;
 
         internal Requests Add(int status, string body)
         {
@@ -32,6 +33,7 @@ internal static class Smoke
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Actions.Add(request.Method + " " + request.RequestUri.PathAndQuery);
+            UserAgent = request.Headers.UserAgent.ToString();
             if (request.Content != null) Payload = await request.Content.ReadAsStringAsync();
             return Replies.Dequeue();
         }
@@ -217,8 +219,84 @@ internal static class Smoke
         Require(request.Arguments == "steam://run/1422450//-condebug", "Pass only the per-launch Deadlock flag");
     }
 
+    private static void CheckListTraffic()
+    {
+        var now = new DateTime(2026,12,12,0,0,0,DateTimeKind.Utc);
+        var start = now;
+        var requests = new Requests();
+        for (int i=0;i<720;i++) requests.Add(200,"{\"listed\":[]}");
+        string path = Path.GetTempFileName();
+        try {
+            // Restart every hour: both the next request and per-match retry must survive.
+            for (int hour=0;hour<24;hour++) {
+                using (var site = new SiteRecords(requests,()=>now)) {
+                    site.OpenCache(path);
+                    for (int tick=0;tick<240;tick++,now=now.AddSeconds(15))
+                        site.CheckList(42,new long[]{1,2,3},CancellationToken.None).Wait();
+                    Require(site.Flush(),"Persist list retry schedule");
+                }
+            }
+            Require(requests.Actions.Count==52,"24-hour list traffic with hourly restart: 720 -> 52");
+            Require(requests.UserAgent=="deaddockStatcollector/"+ReleaseUpdates.CurrentTag.TrimStart('v'),"Versioned collector User-Agent");
+            Console.WriteLine("24h, 3 unresolved matches, hourly restart: old=720 requests, new="+requests.Actions.Count+" (92.78% reduction).");
+            now=now.AddMinutes(2);
+            using (var stale = new SiteRecords(new Requests().Add(502,"{}"),()=>now)) {
+                stale.OpenCache(path); stale.CurrentAccount=()=>42;
+                Require(!stale.AllowsUpload(1,CancellationToken.None).Result,"Expired list absence must not authorize an upload");
+            }
+            var fresh = new Requests().Add(200,"{\"listed\":[]}").Add(200,"{\"listed\":[]}").Add(200,"{\"listed\":[\"4\"]}");
+            now=now.AddMinutes(2);
+            using (var site = new SiteRecords(fresh,()=>now)) {
+                site.OpenCache(path);
+                site.CurrentAccount=()=>42;
+                site.RecentMatch=id=>id==4;
+                site.Prioritize(4);
+                site.CheckList(42,new long[]{1,2,3,4},CancellationToken.None).Wait();
+                Require(fresh.Actions.Count==1 && fresh.Actions[0].EndsWith("matches=4"),"New match bypasses old retries");
+                now=now.AddMinutes(2);
+                site.CheckList(42,new long[]{4},CancellationToken.None).Wait();
+                now=now.AddMinutes(2);
+                site.CheckList(42,new long[]{4},CancellationToken.None).Wait();
+                Require(site.WasListed(42,4),"Recent matches retain two-minute list checks");
+            }
+            foreach (int status in new[]{429,503}) {
+                now=start;
+                var limited=new Requests().Add(status,"{}").Add(200,"{\"listed\":[\"1\"]}");
+                limited.Replies.Peek().Headers.RetryAfter=status==429
+                    ? new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(10))
+                    : new System.Net.Http.Headers.RetryConditionHeaderValue(new DateTimeOffset(now.AddMinutes(10)));
+                File.WriteAllText(path,"");
+                using(var site=new SiteRecords(limited,()=>now)) {
+                    site.OpenCache(path);
+                    site.CheckList(42,new long[]{1},CancellationToken.None).Wait();
+                }
+                now=now.AddMinutes(3);
+                using(var site=new SiteRecords(limited,()=>now)) {
+                    site.OpenCache(path); site.RecentMatch=id=>true;
+                    site.CheckList(42,new long[]{1},CancellationToken.None,true).Wait();
+                    site.Check(1,CancellationToken.None).Wait();
+                    Require(limited.Actions.Count==1,"Persist Retry-After across list/detail/manual/restart");
+                    now=now.AddMinutes(7);
+                    site.CheckList(42,new long[]{1},CancellationToken.None).Wait();
+                    Require(site.WasListed(42,1),"Retry-After expires");
+                }
+            }
+        } finally {File.Delete(path);}
+    }
+
     private static void Main()
     {
+        try { RunAll(); }
+        catch (Exception error) {
+            while (error.InnerException != null) error=error.InnerException;
+            Console.Error.WriteLine(error.GetType().Name + ": " + error.Message);
+            Environment.ExitCode=1;
+        }
+    }
+
+    private static void RunAll()
+    {
+        CheckListTraffic();
 
         CheckGameLaunch();
         VerifyDailyUpdates();
