@@ -1,4 +1,4 @@
-# deaddockStatcollector
+﻿# deaddockStatcollector
 
 Deadlock 경기 기록을 감지하고, Deadlock API에 등록되지 않은 경기의 전적 반영을 돕는 Windows용 수집기입니다. **Deadlock API 등록 상태**와 **deaddock.com 반영 상태**를 각각 확인할 수 있습니다.
 
@@ -13,7 +13,9 @@ Deadlock 경기 기록을 감지하고, Deadlock API에 등록되지 않은 경�
 
 **연결 및 설정 → ▶ Deadlock 실행**을 누르세요. Steam 속성 창을 열지 않고 이번 실행에만 `-condebug`를 전달합니다. Steam에 저장된 시작 옵션은 그대로 유지됩니다. Steam에서 직접 실행하면 기존에 저장한 옵션이 적용됩니다. 게임이 이미 실행 중이면 종료한 뒤 이 버튼으로 다시 실행하세요.
 
-**beta.1에서 업데이트하려면** [GitHub 릴리스 목록](https://github.com/deaddock/deaddock_stat_collector/releases)에서 EXE 또는 ZIP을 직접 다운로드해 실행하세요.
+**beta.3 이하에서 업데이트하려면** [GitHub 릴리스 목록](https://github.com/deaddock/deaddock_stat_collector/releases)에서 EXE 또는 ZIP을 한 번 직접 다운로드해 실행하세요.
+
+**beta.4부터는 업데이트 버튼으로 설치할 수 있습니다.** 새 공개 버전이 있으면 EXE를 다운로드하고 GitHub 릴리스의 SHA-256 값으로 검증한 뒤, 현재 위치의 EXE를 교체하고 재실행합니다. 새 버전의 화면 초기화가 확인되면 이전 EXE와 임시 파일을 정리합니다. 다운로드·검증 실패 시 현재 앱을 유지하며, 교체·시작 실패 또는 60초 이내 초기화가 완료되지 않으면 이전 EXE로 복구해 실행합니다. 설정과 수집 기록은 별도 로컬 데이터 폴더에 그대로 유지됩니다. 다운로드 폴더가 아닌 ZIP 내부에서 직접 실행하지 말고 압축을 먼저 풀어 주세요.
 
 ## 시스템 요구 사항
 
