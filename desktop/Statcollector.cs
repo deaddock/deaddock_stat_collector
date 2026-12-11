@@ -34,6 +34,7 @@ internal sealed partial class Statcollector : Form
     private bool liveEnabled { get { return memory.Session != null; } }
     private string liveStatus = "조회 키가 필요한 경기 대기";
     private string[] gameFolders = new string[0];
+    private Dictionary<long,long> logStarts = new Dictionary<long,long>();
     private string lastScan;
     private readonly DeadlockApi api = new DeadlockApi();
     private readonly SiteRecords site = new SiteRecords();
@@ -51,6 +52,10 @@ internal sealed partial class Statcollector : Form
     private bool moreHistory;
     private readonly Dictionary<long,string> publishedRows = new Dictionary<long,string>();
     private uint historyAccount;
+    private uint savedAccount;
+    private bool savedHistoryLoaded;
+    private DateTime savedFetched;
+    private Dictionary<long, PageMatch> savedRows = new Dictionary<long, PageMatch>();
     private uint pageAccount;
     private readonly LiveReplay pageReader = new LiveReplay();
     private Dictionary<long, PageMatch> verifiedRows = new Dictionary<long, PageMatch>();
@@ -132,6 +137,7 @@ internal sealed partial class Statcollector : Form
 
     private Statcollector()
     {
+        if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = FormWindowState.Minimized;
         Text = "deaddockStatcollector · 전적 자동 수집";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         api.SiteAllowsUpload = site.AllowsUpload;
@@ -152,6 +158,11 @@ internal sealed partial class Statcollector : Form
             api.Dispose();
             site.Dispose();
         };
+    }
+
+    protected override bool ShowWithoutActivation
+    {
+        get { return WindowState == FormWindowState.Minimized; }
     }
 
     internal static bool LoadMemorySetting(string directory)
@@ -665,6 +676,9 @@ internal sealed partial class Statcollector : Form
                 if (session != null && !paused && account != 0 && games.Length > 0 && GetAccount() == account)
                 {
                     pageDecoder.Known = account == historyAccount ? verifiedRows : new Dictionary<long,PageMatch>();
+                    var loggedTargets = logStarts.Where(p => pending.ContainsKey(p.Key) && !finished.Contains(p.Key)
+                        && !liveReferences.ContainsKey(p.Key) && (!nextMetadataProbe.ContainsKey(p.Key) || DateTime.UtcNow >= nextMetadataProbe[p.Key]))
+                        .ToDictionary(p => p.Key, p => p.Value);
                     bool quiet = DateTime.Now >= fastPagesUntil;
                     pageDecoder.PendingRows = liveEnabled ? pages.Where(p => p.Value.Duration==0 && !finished.Contains(p.Key))
                         .OrderByDescending(p => p.Value.Start).Take(4).ToDictionary(p => p.Key,p => p.Value) : new Dictionary<long,PageMatch>();
@@ -676,7 +690,7 @@ internal sealed partial class Statcollector : Form
                     var decoder = pageDecoder;
                     long previousRequests = decoder.OwnPageRequests;
                     var replies = await Task.Run(() => memory.Scan(session, () => !paused && !token.IsCancellationRequested,
-                        active => pageReader.Scan(games, noReplayIds, active, decoder, account, quiet, targets)), token);
+                        active => pageReader.Scan(games, noReplayIds, active, decoder, account, quiet, targets, loggedTargets)), token);
                     if (memory.Session == session && !paused && account == pageDecoder.Owner && account == pageAccount && account == GetAccount())
                     {
                         // An account-matched history request also signals pagination when console logging is off.
@@ -742,6 +756,8 @@ internal sealed partial class Statcollector : Form
     private void SelectHistoryAccount(uint account)
     {
         if (historyAccount == account) return;
+        if (account != 0) HistorySnapshot.RememberAccount(Data, account);
+        savedHistoryLoaded = false;
         historyAccount = account;
         historyLimit = 20;
         historyError = historyRequested = manualHistoryRequested = false;
@@ -880,6 +896,11 @@ internal sealed partial class Statcollector : Form
                 pageOnly.Clear(); collectionPages.Clear(); newPages.Clear(); pages.Clear(); nextMetadataProbe.Clear(); pageAccount = scanAccount;
                 LoadPages(scanAccount);
             }
+            if (scanAccount == 0)
+            {
+                if (manual) Notify("Steam 로그인 후 경기 정보를 다시 확인할 수 있습니다.");
+                return;
+            }
             var local = await Task.Run(() =>
             {
                 var found = new List<MatchCandidate>();
@@ -893,6 +914,8 @@ internal sealed partial class Statcollector : Form
                 return new { games, found };
             }, token);
             if (scanAccount != GetAccount()) return;
+            logStarts = local.found.Where(m => m.Source == "게임 로그").GroupBy(m => m.Id)
+                .ToDictionary(g => g.Key, g => new DateTimeOffset(g.Min(m => m.Detected)).ToUnixTimeSeconds());
 
             foreach (long id in newPages)
             {
@@ -1019,7 +1042,7 @@ internal sealed partial class Statcollector : Form
                 if (paused || DateTime.UtcNow < api.RetryAt || !String.Equals(folder, scanFolder, StringComparison.OrdinalIgnoreCase)) break;
                 if (queuedEnd!=0 && queuedEnd!=match.Id) break;
                 bool fromLive = liveBatch.Contains(match);
-                MatchResult result = await api.Process(match, () => !paused && (!pageOnly.Contains(match.Id) || GetAccount() == scanAccount) && (!fromLive || (liveEnabled && GetAccount()==scanAccount)) && !token.IsCancellationRequested
+                MatchResult result = await api.Process(match, () => !paused && scanAccount != 0 && GetAccount() == scanAccount && (!fromLive || liveEnabled) && !token.IsCancellationRequested
                     && String.Equals(folder, scanFolder, StringComparison.OrdinalIgnoreCase), token, id => missingReferences.Add(id));
                 if (result == MatchResult.Registered) site.RememberApi(match.Id);
                 DeadlockApi.TraceMatch(match.Id,"Result "+result);
@@ -1051,7 +1074,7 @@ internal sealed partial class Statcollector : Form
             manualScan = false;
             TrimHistory();
             Publish();
-            if (!paused && !healthOnly && (scanned || manual))
+            if (!paused && !healthOnly && GetAccount() != 0 && (manual || discoveredCount > 0 || sentCount > 0 || scanError))
                 Notify(!scanned || scanError ? "경기 확인 미완료 · 수집 경로를 확인하세요." :
                     "경기 확인 완료 · 새로 발견 " + discoveredCount + "건 · 전송 " + sentCount + "건" +
                     (apiStatus != "연결 정상" ? " · API 확인 보류" : ""));
@@ -1086,24 +1109,43 @@ internal sealed partial class Statcollector : Form
 
     private void PublishState(uint account)
     {
+        bool savedView = account == 0;
+        if (savedView && !savedHistoryLoaded)
+        {
+            savedAccount = HistorySnapshot.SavedAccount(Data);
+            if (savedAccount == 0 || !HistorySnapshot.Read(Data, savedAccount, out savedFetched, out savedRows))
+            {
+                savedAccount = 0;
+                savedRows.Clear();
+            }
+            savedHistoryLoaded = true;
+        }
+        uint displayAccount = savedView ? savedAccount : account;
+        var displayRows = savedView ? savedRows : verifiedRows;
         string publicId = account.ToString(CultureInfo.InvariantCulture);
-        var matches = DisplayMatches(account);
+        var matches = savedView
+            ? savedRows.OrderByDescending(p => p.Value.Start).ThenByDescending(p => p.Key).Take(historyLimit)
+                .ToDictionary(p => p.Key, p => new Entry { Time = DateTimeOffset.FromUnixTimeSeconds(p.Value.Start).LocalDateTime, Result = MatchResult.Registered })
+            : DisplayMatches(account);
+        if (savedView) moreHistory = savedRows.Count > matches.Count;
         var changed = new List<object>();
         var removed = publishedRows.Keys.Where(id => !matches.ContainsKey(id)).ToArray();
         foreach (long id in removed) publishedRows.Remove(id);
         foreach (var pair in matches)
         {
             PageMatch known = null;
-            if (account == historyAccount) verifiedRows.TryGetValue(pair.Key,out known);
+            if (savedView || account == historyAccount) displayRows.TryGetValue(pair.Key,out known);
+            PageMatch observed = null;
+            if (!savedView && account == pageAccount) pages.TryGetValue(pair.Key, out observed);
             var row = new
             {
-                mode = account == pageAccount && pages.ContainsKey(pair.Key) ? pages[pair.Key].Mode : known != null ? known.Mode : "모드 미확인",
-                outcome = account == pageAccount && pages.ContainsKey(pair.Key) ? pages[pair.Key].Outcome : known != null ? known.Outcome : "승패 미확인",
+                mode = observed != null && !String.IsNullOrEmpty(observed.Mode) && observed.Mode != "모드 미확인" ? observed.Mode : known != null ? known.Mode : "모드 미확인",
+                outcome = observed != null && !String.IsNullOrEmpty(observed.Outcome) && observed.Outcome != "승패 미확인" ? observed.Outcome : known != null ? known.Outcome : "승패 미확인",
                 id = pair.Key.ToString(CultureInfo.InvariantCulture),
                 justEnded = IsUrgent(pair.Key),
                 detected = recent.ContainsKey(pair.Key) ? (long?)new DateTimeOffset(recent[pair.Key].Time).ToUnixTimeSeconds() : null,
                 discovered = firstSeen.ContainsKey(pair.Key) ? (long?)new DateTimeOffset(firstSeen[pair.Key]).ToUnixTimeSeconds() : null,
-                game = account == historyAccount && accountHistory.ContainsKey(pair.Key) ? (long?)new DateTimeOffset(accountHistory[pair.Key]).ToUnixTimeSeconds() :
+                game = savedView && known != null ? (long?)known.Start : account == historyAccount && accountHistory.ContainsKey(pair.Key) ? (long?)new DateTimeOffset(accountHistory[pair.Key]).ToUnixTimeSeconds() :
                     account == pageAccount && pages.ContainsKey(pair.Key) ? (long?)pages[pair.Key].Start : site.Starts.ContainsKey(pair.Key) ? (long?)site.Starts[pair.Key] : null,
                 hero = known != null && known.Hero > 0 ? (int?)known.Hero : account == pageAccount && pages.ContainsKey(pair.Key) && pages[pair.Key].Hero > 0 ? (int?)pages[pair.Key].Hero : site.Hero(pair.Key, account),
                 sent = pair.Value.Submitted.HasValue ? (long?)new DateTimeOffset(pair.Value.Submitted.Value).ToUnixTimeSeconds() : null,
@@ -1112,8 +1154,8 @@ internal sealed partial class Statcollector : Form
                 source = origins.ContainsKey(pair.Key) ? origins[pair.Key] : accountHistory.ContainsKey(pair.Key) ? "공개 전적" : "로컬 기록",
                 apiState = pair.Value.Result == MatchResult.Registered || indexed.Contains(pair.Key) || (account == historyAccount && !pages.ContainsKey(pair.Key) && accountHistory.ContainsKey(pair.Key)) ? "등록됨" : pair.Value.Result == MatchResult.Sent ? "접수됨" :
                     api.Registration.ContainsKey(pair.Key) ? api.Registration[pair.Key] : "미확인",
-                siteState = site.ListState(account,pair.Key), detailState = site.State(pair.Key),
-                siteChecked = site.ListChecked(account,pair.Key),
+                siteState = site.ListState(displayAccount,pair.Key), detailState = site.State(pair.Key),
+                siteChecked = site.ListChecked(displayAccount,pair.Key),
                 checkingEnd = checkingEnd.Contains(pair.Key),
                 result = pair.Value.Result.ToString()
             };
@@ -1128,7 +1170,8 @@ internal sealed partial class Statcollector : Form
         Send(new
         {
             type = "state", paused, folder, apiStatus, lastChecked, statusNote, scanError, busy, manualScan, guideTab, guideSeen, guideSuppressed, historyError,
-            restoredHistory, historyChecked = account == historyAccount && historyFetched != DateTime.MinValue
+            savedView, savedAccount = savedView && savedAccount != 0 ? "•••• " + (savedAccount % 10000).ToString("D4",CultureInfo.InvariantCulture) : null,
+            restoredHistory, historyChecked = savedView && savedAccount != 0 ? (long?)new DateTimeOffset(savedFetched).ToUnixTimeSeconds() : account == historyAccount && historyFetched != DateTime.MinValue
                 ? (long?)new DateTimeOffset(historyFetched).ToUnixTimeSeconds() : null,
             cacheMatches, gameAvailable, lastScan, liveEnabled, liveStatus, manualFolder = preferredFolder != null,
             sources = gameFolders.Select(path => new { path, replays = Directory.Exists(Path.Combine(path, "replays")),

@@ -401,8 +401,20 @@ internal static class Smoke
             "Pending account history correlates metadata without a replay download");
         metadata.Clear();
         LiveReplay.ExtractMetadataReplies(replyBytes,48,new Dictionary<long,KeyValuePair<long,int>>(),metadata);
+        var logged = new Dictionary<long,long> { {1234,start+100} };
+        LiveReplay.ExtractMetadataReplies(replyBytes,48,null,metadata,logged);
+        Require(metadata.Count == 1 && metadata[0].Id == 1234 && metadata[0].Metadata == 123, "Log-only pending match yields a candidate for mandatory CDN verification");
+        metadata.Clear();
+        logged[2345] = start+200;
+        LiveReplay.ExtractMetadataReplies(replyBytes,48,null,metadata,logged);
+        Require(metadata.Count == 0, "Ambiguous nearby tickets do not select a match");
+        logged.Clear(); logged[1234] = start+301;
+        LiveReplay.ExtractMetadataReplies(replyBytes,48,null,metadata,logged);
+        Require(metadata.Count == 0, "Unrelated log times do not select a match");
+        logged[1234] = start+100;
         replyBytes[24]=0;
         LiveReplay.ExtractMetadataReplies(replyBytes,48,pendingByStart,metadata);
+        LiveReplay.ExtractMetadataReplies(replyBytes,48,null,metadata,logged);
         Require(metadata.Count==0,"Ignore unrelated history and unsuccessful metadata replies");
         using (var verifier = new DeadlockApi(new Requests().Add(206,"BZh9").Add(200,"html").Add(404,"")))
         {
@@ -495,6 +507,16 @@ internal static class Smoke
             Require(HistorySnapshot.Write(cacheDir,42,savedAt,saved) && HistorySnapshot.Read(cacheDir,42,out fetched,out loaded)
                 && fetched == savedAt && loaded[100].Outcome == "승리" && loaded[100].Hero == 4,"History survives restart");
             Require(!HistorySnapshot.Read(cacheDir,43,out fetched,out loaded) && loaded.Count==0,"Account history is isolated");
+            Require(HistorySnapshot.SavedAccount(cacheDir) == 42, "Adopt one legacy account for display");
+            Require(HistorySnapshot.Write(cacheDir,43,savedAt,saved) && HistorySnapshot.SavedAccount(cacheDir) == 0,
+                "Never guess between multiple saved accounts");
+            HistorySnapshot.RememberAccount(cacheDir,42);
+            HistorySnapshot.RememberAccount(cacheDir,0);
+            Require(HistorySnapshot.SavedAccount(cacheDir) == 42, "Logout preserves last confirmed account");
+            HistorySnapshot.RememberAccount(cacheDir,43);
+            Require(HistorySnapshot.SavedAccount(cacheDir) == 43, "Account switch updates saved display account");
+            File.WriteAllText(Path.Combine(cacheDir,"last-account.txt"), "invalid");
+            Require(HistorySnapshot.SavedAccount(cacheDir) == 0, "Corrupt account selection fails closed");
             File.AppendAllText(HistorySnapshot.PathFor(cacheDir,42),"incomplete");
             Require(!HistorySnapshot.Read(cacheDir,42,out fetched,out loaded) && loaded.Count==0,"Never use partial history");
             saved.Clear();

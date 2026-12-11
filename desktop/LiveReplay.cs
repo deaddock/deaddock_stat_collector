@@ -76,7 +76,7 @@ internal sealed class LiveReplay
         return Task.Run(() => memory.Scan(session, running, active => Scan(games, wanted, active)), token);
     }
 
-    internal List<MatchCandidate> Scan(string[] games, HashSet<long> wanted, Func<bool> active, PageHistory history = null, uint account = 0, bool quiet = false, Dictionary<long,KeyValuePair<long,int>> matchesByStart = null)
+    internal List<MatchCandidate> Scan(string[] games, HashSet<long> wanted, Func<bool> active, PageHistory history = null, uint account = 0, bool quiet = false, Dictionary<long,KeyValuePair<long,int>> matchesByStart = null, Dictionary<long,long> loggedStarts = null)
     {
         var found = new List<MatchCandidate>();
         if (wanted.Count == 0 && history == null) { Status = WaitingForKeys; return found; }
@@ -96,14 +96,14 @@ internal sealed class LiveReplay
                 if (!allowed.Contains(path.ToString())) continue;
                 if (lastPid != game.Id) { cursor = 0; lastPid = game.Id; }
                 if (history != null) history.Begin(account, game.Id);
-                ReadSlice(handle, wanted, active, found, history, quiet, matchesByStart);
+                ReadSlice(handle, wanted, active, found, history, quiet, matchesByStart, loggedStarts);
                 Status = found.Count == 0 ? "게임 연결됨 · 경기 참조 검색 중" : "게임에서 경기 참조 확인";
             }
         }
         return found;
     }
 
-    private void ReadSlice(SafeProcessHandle handle, HashSet<long> wanted, Func<bool> active, List<MatchCandidate> found, PageHistory history, bool quiet, Dictionary<long,KeyValuePair<long,int>> matchesByStart)
+    private void ReadSlice(SafeProcessHandle handle, HashSet<long> wanted, Func<bool> active, List<MatchCandidate> found, PageHistory history, bool quiet, Dictionary<long,KeyValuePair<long,int>> matchesByStart, Dictionary<long,long> loggedStarts)
     {
         byte[] bytes = new byte[Block + (history == null ? Overlap : 16384)];
         var size = (UIntPtr)(uint)Marshal.SizeOf(typeof(Region));
@@ -128,8 +128,8 @@ internal sealed class LiveReplay
                         int read = (int)count.ToUInt64();
                         if (history != null) history.Extract(bytes, read);
                         if (wanted.Count > 0) Extract(bytes, read, wanted, found);
-                        if (matchesByStart != null && matchesByStart.Count > 0)
-                            ExtractMetadataReplies(bytes, read, matchesByStart, found);
+                        if ((matchesByStart != null && matchesByStart.Count > 0) || (loggedStarts != null && loggedStarts.Count > 0))
+                            ExtractMetadataReplies(bytes, read, matchesByStart, found, loggedStarts);
                     }
                     cursor += step;
                     budget -= step;
@@ -143,7 +143,7 @@ internal sealed class LiveReplay
     // documented ingest-tool correlation (valid-through = start + 21 days)
     // only for a pending match on this account. Confirm the exact CDN object
     // independently before accepting the association.
-    internal static void ExtractMetadataReplies(byte[] bytes, int length, Dictionary<long,KeyValuePair<long,int>> matchesByStart, List<MatchCandidate> found)
+    internal static void ExtractMetadataReplies(byte[] bytes, int length, Dictionary<long,KeyValuePair<long,int>> matchesByStart, List<MatchCandidate> found, Dictionary<long,long> loggedStarts = null)
     {
         for (int at = 0; at + 48 <= length; at += 16)
         {
@@ -151,15 +151,30 @@ internal sealed class LiveReplay
                 BitConverter.ToUInt64(bytes,at+8) != 0 || BitConverter.ToUInt32(bytes,at+20) != 0 ||
                 BitConverter.ToUInt32(bytes,at+24) != 1) continue;
             long start = (long)BitConverter.ToUInt32(bytes,at+36) - 21*86400;
-            KeyValuePair<long,int> match;
-            if (!matchesByStart.TryGetValue(start,out match)) continue;
-            long id = match.Key;
             uint module = BitConverter.ToUInt32(bytes,at+4), salt = BitConverter.ToUInt32(bytes,at+32);
             uint cluster = BitConverter.ToUInt32(bytes,at+40);
             long duration = (long)BitConverter.ToUInt32(bytes,at+44) - start - 1200;
             if (module == 0 || module > 0x7fff || salt == 0 || cluster == 0 || cluster > 4000 ||
-                match.Value <= 0 || Math.Abs(duration-match.Value)>5 || duration <= 0 || duration > 10800 || found.Any(m => m.Id==id && m.Cluster==(int)cluster && m.Metadata==salt)) continue;
-            found.Add(new MatchCandidate { Id=id, Cluster=(int)cluster, Metadata=salt, Detected=DateTime.Now, Source="게임 메타데이터 응답" });
+                start < 1577836800 || duration <= 0 || duration > 10800) continue;
+            KeyValuePair<long,int> match;
+            long id = 0;
+            bool fromHistory = matchesByStart != null && matchesByStart.TryGetValue(start,out match)
+                && match.Value > 0 && Math.Abs(duration-match.Value) <= 5;
+            if (fromHistory) id = matchesByStart[start].Key;
+            else if (loggedStarts != null)
+            {
+                // Connection tickets can arrive after match creation. This is
+                // only a candidate; VerifyMetadata must confirm the exact URL.
+                foreach (var ticket in loggedStarts)
+                {
+                    if (Math.Abs(ticket.Value-start) > 300) continue;
+                    if (id != 0) { id = 0; break; }
+                    id = ticket.Key;
+                }
+            }
+            if (id <= 0 || found.Any(m => m.Id==id && m.Cluster==(int)cluster && m.Metadata==salt)) continue;
+            found.Add(new MatchCandidate { Id=id, Cluster=(int)cluster, Metadata=salt, Detected=DateTime.Now,
+                Source=fromHistory ? "게임 메타데이터 응답" : "게임 로그·메타데이터 응답" });
         }
     }
 

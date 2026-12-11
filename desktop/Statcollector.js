@@ -186,11 +186,11 @@
     for (const [label,value] of Object.entries({'게임 모드':item.mode || '모드 미확인','승패':item.outcome || '승패 미확인','처리 상태':(item.checkingEnd ? '등록 확인 중' : results[item.result][0]),'Deadlock API':item.apiState || '미확인',
       '내 전적 목록':item.siteState || '미확인','목록 반영 확인 시각':stamp(item.siteChecked,true),'경기 상세':item.detailState==='반영됨'?'조회 가능':item.detailState || '미확인','게임 시작':stamp(item.game,true),'전송 완료':stamp(item.sent,true),
       '발견 경로':item.source || '미확인','최초 발견':stamp(item.discovered,true),'조회 키':item.reference == null?'미확인':item.reference?'확보':'대기',
-      '마지막 전송 시도':stamp(item.attempt,true),'처리 사유':item.siteState==='반영됨' && item.apiState==='미등록'?'사이트 반영 확인 · 전송 생략':reason[item.result] || '처리 완료'})){
+      '마지막 전송 시도':stamp(item.attempt,true),'다음 단계':currentState?.savedView?'Steam에 로그인하면 최신 상태를 확인합니다.':!item.reference && actionable(item.result)?'Deadlock에서 모든 매치 기록 보기를 열고 해당 경기가 있는 페이지로 이동한 뒤 지금 확인을 누르세요.':'마지막 확인 결과를 표시하고 있습니다.','처리 사유':item.siteState==='반영됨' && item.apiState==='미등록'?'사이트 반영 확인 · 전송 생략':reason[item.result] || '처리 완료'})){
       addText(list,'dt',label);addText(list,'dd',value,label==='내 전적 목록' ? siteColor(value) : '');
     }
     $('[data-detail-retry]').hidden=!actionable(item.result);
-    $('[data-detail-retry]').disabled=disabled;
+    $('[data-detail-retry]').disabled=disabled || !!currentState?.savedView;
   }
   $('[data-detail-retry]').onclick=()=>send('retry:'+detailId);
   dialog.addEventListener('close',()=>{
@@ -336,14 +336,14 @@
       if (!data.guideSeen && !data.guideSuppressed) openGuide(0, true);
     }
     const offline = data.apiStatus !== '연결 정상' && data.apiStatus !== '확인 중';
-    root.toggleAttribute('data-paused', !!data.paused);
+    root.toggleAttribute('data-paused', !!data.paused || !!data.savedView);
     root.toggleAttribute('data-api-offline', offline);
     $('[data-toggle-label]').textContent = data.paused ? '수집 계속' : '일시정지';
     root.toggleAttribute('data-busy',!!data.busy);
     root.toggleAttribute('data-manual-scan',!!data.manualScan);
-    $('[data-status]').textContent=data.paused?'수집 일시정지':'자동 수집 중';
+    $('[data-status]').textContent=data.paused?'수집 일시정지':data.savedView?'Steam 로그인 대기':'자동 수집 중';
     $('[data-description]').textContent='15초 주기 · 최근 확인 '+(data.lastScan || '—');
-    $('[data-run]').textContent=data.paused?'● 수집 일시정지':'● 수집기 실행 중';
+    $('[data-run]').textContent=data.paused?'● 수집 일시정지':data.savedView?'● Steam 로그인 대기 · 저장 기록 보기':'● 수집기 실행 중';
     $('[data-api-detail]').textContent=data.apiStatus;
     $('[data-path-mode]').textContent=data.manualFolder?'직접 지정':'자동 탐색';
     $('[data-folder]').textContent = data.folder || (data.busy ? '경로 확인 중' : 'Steam 캐시 폴더를 찾지 못했습니다.');
@@ -358,16 +358,16 @@
     $('[data-api-note]').textContent = data.lastChecked ? '마지막 확인 ' + data.lastChecked + ' · 이 PC에서 확인한 결과' : '아직 확인한 결과가 없습니다.';
 
     $('[data-action="health"]').disabled = data.busy;
-    $('[data-account-state]').textContent = data.account ? 'Steam 계정 확인됨' : 'Steam 계정 자동 확인 안 됨';
-    $('[data-account]').textContent = data.account || '';
-    $('[data-history-note]').textContent = !data.account ? 'Steam에 로그인하면 이미 등록된 내 경기도 표시됩니다.'
+    $('[data-account-state]').textContent = data.account ? 'Steam 계정 확인됨' : data.savedAccount ? '저장된 계정 · 읽기 전용' : 'Steam 로그인 대기';
+    $('[data-account]').textContent = data.account || data.savedAccount || '';
+    $('[data-history-note]').textContent = data.savedView && data.savedAccount ? '저장된 전적 · 마지막 확인 '+stamp(data.historyChecked)+' · Steam 로그인 후 수집 재개' : !data.account ? 'Steam에 로그인하면 이전 전적을 불러오고 수집을 시작합니다.'
       : data.historyError && data.historyChecked ? '이력 확인 보류 · 마지막 확인 '+stamp(data.historyChecked)
       : data.historyError ? '내 전적을 불러오지 못했습니다. 다음 조회에서 다시 확인합니다.'
       : data.restoredHistory && data.historyChecked ? '저장된 전적 표시 · 마지막 이력 확인 '+stamp(data.historyChecked)
       : 'Deadlock에서 내 전적 페이지를 넘기면 발견한 경기가 여기에 표시됩니다.';
     if (data.statusNote) $('[data-notice]').textContent = data.statusNote;
     if (rowsChanged || !matchesBody.children.length) renderMatches(data);
-    else if (dialog.open) $('[data-detail-retry]').disabled = data.busy || data.paused || data.waiting || data.apiStatus!=='연결 정상';
+    else if (dialog.open) $('[data-detail-retry]').disabled = data.savedView || data.busy || data.paused || data.waiting || data.apiStatus!=='연결 정상';
   });
   send('ready');
 })();

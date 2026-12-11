@@ -140,6 +140,10 @@ internal static class UiSmoke
                     await Verify(view, "document.querySelector('#live-dialog:modal [data-live-setting]').textContent==='꺼짐' && !document.querySelector('[data-live]').checked");
                     await view.ExecuteScriptAsync("document.querySelector('#live-dialog [data-close]').click()");
                     await Verify(view, "document.querySelector('[data-toggle-label]').textContent==='수집 계속' && getComputedStyle(document.querySelector('.pause-mark')).display==='none' && getComputedStyle(document.querySelector('.play-mark')).display!=='none'");
+                    web.PostWebMessageAsJson("{\"type\":\"state\",\"savedView\":true,\"savedAccount\":\"•••• 0042\",\"historyChecked\":1790000000,\"apiStatus\":\"연결 정상\",\"paused\":false,\"matches\":[{\"id\":\"1234\",\"result\":\"Registered\",\"mode\":\"Street Brawl\",\"outcome\":\"승리\",\"apiState\":\"등록됨\",\"siteState\":\"반영됨\"}]}");
+                    await Verify(view, "document.querySelector('[data-status]').textContent==='Steam 로그인 대기' && document.querySelector('[data-account-state]').textContent.includes('읽기 전용') && document.querySelector('[data-history-note]').textContent.includes('저장된 전적') && document.querySelector('[data-matches]').textContent.includes('Street Brawl')");
+                    web.PostWebMessageAsJson("{\"type\":\"state\",\"savedView\":false,\"account\":\"•••• 0043\",\"apiStatus\":\"연결 정상\",\"paused\":false}");
+                    await Verify(view, "document.querySelector('[data-status]').textContent==='자동 수집 중' && document.querySelector('[data-account]').textContent==='•••• 0043'");
                     foreach (var size in new[] { new Size(1000,640), new Size(800,520) })
                     {
                         window.ClientSize = size;

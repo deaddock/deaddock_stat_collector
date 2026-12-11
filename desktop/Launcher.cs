@@ -14,7 +14,7 @@ internal static class Launcher
     };
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         string folder = Path.Combine(Path.GetTempPath(), "deaddock-statcollector-" + Guid.NewGuid().ToString("N"));
         try
@@ -23,6 +23,7 @@ internal static class Launcher
             using (var app = Process.Start(new ProcessStartInfo(Path.Combine(folder, Executable))
             {
                 WorkingDirectory = folder,
+                Arguments = Array.IndexOf(args, "--minimized") >= 0 ? "--minimized" : "",
                 UseShellExecute = false
             }))
             {

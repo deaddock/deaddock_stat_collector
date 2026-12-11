@@ -5,6 +5,42 @@ using System.IO;
 
 internal static class HistorySnapshot
 {
+    internal static void RememberAccount(string directory, uint account)
+    {
+        if (account == 0) return;
+        string path = System.IO.Path.Combine(directory, "last-account.txt");
+        try
+        {
+            string value = account.ToString(CultureInfo.InvariantCulture);
+            if (File.Exists(path) && File.ReadAllText(path).Trim() == value) return;
+            File.WriteAllText(path + ".tmp", value);
+            if (File.Exists(path)) File.Replace(path + ".tmp", path, null);
+            else File.Move(path + ".tmp", path);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    // A saved account is for display only. Never use it as the active Steam account.
+    internal static uint SavedAccount(string directory)
+    {
+        try
+        {
+            string path = System.IO.Path.Combine(directory, "last-account.txt");
+            uint account;
+            if (File.Exists(path))
+                return UInt32.TryParse(File.ReadAllText(path).Trim(), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out account) ? account : 0;
+            // Older versions did not remember the account. Only adopt an unambiguous snapshot.
+            var files = Directory.GetFiles(directory, "account-history-*.tsv");
+            if (files.Length != 1) return 0;
+            string name = System.IO.Path.GetFileNameWithoutExtension(files[0]);
+            return UInt32.TryParse(name.Substring("account-history-".Length), out account) ? account : 0;
+        }
+        catch (IOException) { return 0; }
+        catch (UnauthorizedAccessException) { return 0; }
+    }
+
     internal static string PathFor(string directory, uint account)
     {
         return System.IO.Path.Combine(directory, "account-history-" + account.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".tsv");
