@@ -140,8 +140,7 @@ internal sealed partial class Statcollector : Form
         if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = FormWindowState.Minimized;
         Text = "deaddockStatcollector · 전적 자동 수집";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        api.SiteAllowsUpload = site.AllowsUpload;
-        api.SiteAlreadyVisible = id => site.State(id) == "반영됨" || site.WasListed(GetAccount(),id);
+        api.Site = site;
         site.CurrentAccount = GetAccount;
         site.RecentMatch = IsUrgent;
         ClientSize = new Size(1000, 640);

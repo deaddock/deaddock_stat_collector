@@ -18,6 +18,8 @@ internal sealed class SiteRecords : IDisposable
     private readonly Dictionary<long, int> delays = new Dictionary<long, int>();
     private readonly Func<DateTime> utcNow;
     private DateTime backoff;
+    // Unlike the normal retry schedule, a server deadline survives Prioritize and pre-upload checks.
+    private readonly Dictionary<long, DateTime> matchBackoff = new Dictionary<long, DateTime>();
     private string cachePath;
     private bool dirty;
     internal readonly HashSet<long> ConfirmedApi = new HashSet<long>();
@@ -58,6 +60,7 @@ internal sealed class SiteRecords : IDisposable
     {
         if (account == 0 || utcNow() < nextListRequest || utcNow() < backoff) return;
         var ids = candidates.Distinct().Where(id => {
+            if (MatchLimited(id)) return false;
             Tuple<bool,DateTime> e;
             Tuple<int,DateTime> retry;
             var key = Tuple.Create(account,id);
@@ -80,7 +83,7 @@ internal sealed class SiteRecords : IDisposable
         dirty = true;
         try {
             using (var response = await client.GetAsync("players/" + account + "/history?matches=" + String.Join(",", ids), token)) {
-                ApplyBackoff(response);
+                ApplySiteBackoff(response);
                 if (!response.IsSuccessStatusCode) return;
                 var obj = new JavaScriptSerializer().DeserializeObject(await response.Content.ReadAsStringAsync()) as Dictionary<string,object>;
                 object raw;
@@ -124,6 +127,11 @@ internal sealed class SiteRecords : IDisposable
                 long id, ticks, start;
                 int delay, hero;
                 uint account;
+                if (f.Length == 3 && f[0] == "match-backoff" && long.TryParse(f[1],out id) && id > 0 &&
+                    long.TryParse(f[2],out ticks) && ValidTicks(ticks) && ticks > utcNow().Ticks) {
+                    matchBackoff[id] = new DateTime(ticks,DateTimeKind.Utc);
+                    continue;
+                }
                 if (f.Length == 2 && f[0] == "list-request" && long.TryParse(f[1],out ticks) && ValidTicks(ticks)) {
                     nextListRequest = new DateTime(ticks,DateTimeKind.Utc); continue;
                 }
@@ -174,6 +182,8 @@ internal sealed class SiteRecords : IDisposable
             using (var writer = new StreamWriter(temp, false))
             {
                 writer.WriteLine("backoff\t" + backoff.Ticks);
+                foreach (var p in matchBackoff.Where(p => p.Value > utcNow()))
+                    writer.WriteLine(String.Join("\t","match-backoff",p.Key,p.Value.Ticks));
                 writer.WriteLine("list-request\t" + nextListRequest.Ticks);
                 foreach (var p in listRetries)
                     writer.WriteLine(String.Join("\t","list-retry",p.Key.Item1,p.Key.Item2,p.Value.Item1,p.Value.Item2.Ticks));
@@ -223,29 +233,51 @@ internal sealed class SiteRecords : IDisposable
         foreach (var key in listRetries.Keys.Where(key => key.Item2 == id).ToArray()) listRetries.Remove(key);
         dirty = true;
     }
-    private void ApplyBackoff(HttpResponseMessage response)
+    private DateTime RetryUntil(HttpResponseMessage response)
     {
-        if ((int)response.StatusCode != 429 && (int)response.StatusCode != 503) return;
+        var now = utcNow();
         var retry = response.Headers.RetryAfter;
         DateTime until = retry != null && retry.Date.HasValue ? retry.Date.Value.UtcDateTime :
-            utcNow().Add(retry != null && retry.Delta.HasValue ? retry.Delta.Value : TimeSpan.FromMinutes(2));
-        if (until <= utcNow()) until = utcNow().AddMinutes(2);
+            now.Add(retry != null && retry.Delta.HasValue ? retry.Delta.Value : TimeSpan.FromMinutes(2));
+        return until > now ? until : now.AddMinutes(2);
+    }
+    private void ApplySiteBackoff(HttpResponseMessage response)
+    {
+        if ((int)response.StatusCode != 429 && (int)response.StatusCode != 503) return;
+        DateTime until = RetryUntil(response);
         if (until > backoff) backoff = until;
         dirty = true;
     }
-    internal bool Due(long id) { return utcNow() >= backoff && (!next.ContainsKey(id) || utcNow() >= next[id]); }
+    internal bool MatchLimited(long id)
+    {
+        DateTime until;
+        if (!matchBackoff.TryGetValue(id,out until)) return false;
+        if (utcNow() < until) return true;
+        matchBackoff.Remove(id);
+        return false;
+    }
+    internal bool Due(long id, bool beforeSend = false)
+    {
+        if (utcNow() < backoff || MatchLimited(id)) return false;
+        DateTime due;
+        return !next.TryGetValue(id, out due) || utcNow() >= due || (beforeSend && State(id) == "미반영");
+    }
 
     internal async Task<string> Check(long id, CancellationToken token, bool beforeSend = false, bool urgent = false)
     {
-        if (!Due(id) && (!beforeSend || State(id) != "미반영" || utcNow() < backoff)) return State(id);
+        if (!Due(id, beforeSend)) return State(id);
         string state = "확인 보류";
         try
         {
             using (var response = await client.GetAsync("matches/" + id.ToString(CultureInfo.InvariantCulture) + "/record?view=status", token))
             {
-                if ((int)response.StatusCode == 429 || (int)response.StatusCode == 503)
+                if ((int)response.StatusCode == 429)
                 {
-                    ApplyBackoff(response);
+                    matchBackoff[id] = RetryUntil(response);
+                }
+                else if ((int)response.StatusCode == 503)
+                {
+                    ApplySiteBackoff(response);
                 }
                 else if (response.IsSuccessStatusCode || (int)response.StatusCode == 404)
                 {
@@ -285,19 +317,35 @@ internal sealed class SiteRecords : IDisposable
         dirty = true;
         delays[id] = delay;
         states[id] = state;
-        next[id] = state == "반영됨" ? DateTime.MaxValue : (urgent || (RecentMatch != null && RecentMatch(id))) ? utcNow().AddSeconds(15) : utcNow().AddMinutes(delay);
+        DateTime deadline;
+        next[id] = matchBackoff.TryGetValue(id, out deadline) ? deadline :
+            state == "반영됨" ? DateTime.MaxValue : (urgent || (RecentMatch != null && RecentMatch(id))) ? utcNow().AddSeconds(15) : utcNow().AddMinutes(delay);
         return state;
     }
+    internal bool Visible(long id)
+    {
+        return State(id)=="반영됨" || (CurrentAccount!=null && WasListed(CurrentAccount(),id));
+    }
+
+    internal bool FreshListMiss(long id)
+    {
+        uint account = CurrentAccount == null ? 0 : CurrentAccount();
+        Tuple<bool,DateTime> entry;
+        var now = utcNow();
+        return account!=0 && listed.TryGetValue(Tuple.Create(account,id),out entry) &&
+            !entry.Item1 && entry.Item2>now && entry.Item2<=now.AddMinutes(2);
+    }
+
     internal async Task<bool> AllowsUpload(long id, CancellationToken token)
     {
         uint account = CurrentAccount == null ? 0 : CurrentAccount();
         if (WasListed(account,id) || State(id)=="반영됨") return false;
-        if (utcNow() >= backoff && await Check(id,token,true)=="미반영") return true;
+        if (!MatchLimited(id) && utcNow() >= backoff && await Check(id,token,true)=="미반영") return true;
         if (account==0 || State(id)=="반영됨" || CurrentAccount()!=account) return false;
-        await CheckList(account,new[]{id},token);
-        Tuple<bool,DateTime> entry;
-        return CurrentAccount()==account && listed.TryGetValue(Tuple.Create(account,id),out entry) &&
-            !entry.Item1 && entry.Item2>utcNow();
+        // A detail 429 permits no new site requests. Only a successful, unexpired
+        // list response for this account and match can satisfy the site check.
+        if (!MatchLimited(id)) await CheckList(account,new[]{id},token);
+        return CurrentAccount()==account && FreshListMiss(id);
     }
     public void Dispose() { Flush(); client.Dispose(); }
 }

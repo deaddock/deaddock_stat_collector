@@ -19,6 +19,7 @@ internal static class Smoke
         internal readonly List<string> Actions = new List<string>();
         internal string Payload;
         internal string UserAgent;
+        internal Action<int> OnRequest;
 
         internal Requests Add(int status, string body)
         {
@@ -33,6 +34,7 @@ internal static class Smoke
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Actions.Add(request.Method + " " + request.RequestUri.PathAndQuery);
+            if (OnRequest != null) OnRequest(Actions.Count);
             UserAgent = request.Headers.UserAgent.ToString();
             if (request.Content != null) Payload = await request.Content.ReadAsStringAsync();
             return Replies.Dequeue();
@@ -284,6 +286,137 @@ internal static class Smoke
         } finally {File.Delete(path);}
     }
 
+    private static void CheckMatchBackoff()
+    {
+        var start = new DateTime(2026,12,18,0,0,0,DateTimeKind.Utc);
+        var now = start;
+        var token = CancellationToken.None;
+        var limited = new Requests().Add(429,"{}").Add(429,"{}")
+            .Add(200,"{\"id\":\"3\",\"players\":[{}]}").Add(200,"{\"id\":\"4\",\"players\":[{}]}")
+            .Add(200,"{\"listed\":[\"4\",\"3\"]}");
+        limited.Replies.First().Headers.RetryAfter =
+            new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(71));
+        limited.Replies.ElementAt(1).Headers.RetryAfter =
+            new System.Net.Http.Headers.RetryConditionHeaderValue(new DateTimeOffset(start.AddMinutes(10)));
+        string path = Path.GetTempFileName();
+        try {
+            using (var site = new SiteRecords(limited,()=>now)) {
+                site.OpenCache(path);
+                site.CurrentAccount=()=>42;
+                site.RecentMatch=id=>id==4;
+                Require(site.Check(1,token).Result=="확인 보류" && site.Check(2,token).Result=="확인 보류",
+                    "Two independent detail limits");
+                site.Prioritize(2);
+                site.Check(2,token,true,true).Wait();
+                site.CheckList(42,new long[]{1,2},token,true).Wait();
+                Require(!site.AllowsUpload(1,token).Result && limited.Actions.Count==2,
+                    "Manual, urgent and pre-upload checks cannot bypass a limit or consume a list slot");
+                site.Prioritize(4);
+                Require(site.Due(3) && site.Due(4) && site.Check(3,token).Result=="반영됨" &&
+                    site.Check(4,token,urgent:true).Result=="반영됨","Normal and just-ended details stay available");
+                site.CheckList(42,new long[]{1,2,3,4},token,true).Wait();
+                Require(limited.Actions.Count==5 && limited.Actions.Last().EndsWith("matches=4,3") &&
+                    site.WasListed(42,3) && site.WasListed(42,4),"List excludes limited IDs and prioritizes a just-ended match");
+                Require(site.Flush(),"Save match deadlines");
+            }
+            now=start.AddSeconds(70);
+            var resumed = new Requests().Add(200,"{\"id\":\"1\",\"players\":[{}]}").Add(200,"{\"listed\":[\"2\"]}");
+            using (var site = new SiteRecords(resumed,()=>now)) {
+                site.OpenCache(path);
+                Require(!site.Due(1) && !site.Due(2) && site.Due(5),"Per-match deadlines survive restart");
+                now=start.AddSeconds(71);
+                Require(site.Due(1) && !site.Due(2) && site.Check(1,token).Result=="반영됨",
+                    "Server delay overrides normal two-minute retry");
+                now=start.AddMinutes(10);
+                site.CheckList(42,new long[]{2},token).Wait();
+                Require(site.WasListed(42,2) && resumed.Actions.Count==2,"HTTP date expires independently");
+            }
+            Require(!File.ReadAllLines(path).Any(s=>s.StartsWith("match-backoff\t")),"Drop expired deadlines");
+        } finally { File.Delete(path); }
+        var cached = new Requests().Add(200,"{\"listed\":[]}").Add(429,"{}");
+        using (var site = new SiteRecords(cached,()=>now)) {
+            site.CurrentAccount=()=>42;
+            site.CheckList(42,new long[]{1},token).Wait();
+            Require(site.AllowsUpload(1,token).Result && !site.Due(1) && site.Due(2) && cached.Actions.Count==2,
+                "A fresh list miss satisfies only the site gate during a detail limit");
+            now=now.AddMinutes(2);
+            Require(site.Due(1),"Missing Retry-After uses a bounded fallback");
+        }
+        var down = new Requests().Add(503,"{}");
+        using (var site = new SiteRecords(down,()=>now)) {
+            site.Check(1,token).Wait();
+            site.CheckList(42,new long[]{2},token,true).Wait();
+            Require(!site.Due(2) && down.Actions.Count==1,"Service downtime still protects all site endpoints");
+        }
+        Console.WriteLine("Detail 429: isolated deadlines, urgent match, list batching, restart and recovery passed.");
+    }
+
+    private static void CheckLimitedUploads()
+    {
+        var token = CancellationToken.None;
+        var start = new DateTime(2026,12,18,0,0,0,DateTimeKind.Utc);
+        var match = new MatchCandidate { Id=1234, Cluster=404, Metadata=4567 };
+        foreach (string scenario in new[]{"missing","salts","stats","unknown","wrong-account","expired","expires-during-api","listed","bad-list","api-429"}) {
+            var now = start;
+            uint account = 42;
+            var web = new Requests().Add(200,scenario=="listed" ? "{\"listed\":[\"1234\"]}" :
+                scenario=="bad-list" ? "{}" : "{\"listed\":[]}").Add(429,"{}");
+            var api = new Requests();
+            if (scenario=="salts") api.Add(200,"{\"match_id\":1234}");
+            else if (scenario=="api-429") api.Add(429,"{}");
+            else {
+                api.Add(404,MissingSalts);
+                if (scenario=="stats") api.Add(200,"[{\"match_id\":1234}]");
+                else if (scenario=="unknown") api.Add(503,"{}");
+                else api.Add(200,"[]").Add(200,"");
+            }
+            using (var site = new SiteRecords(web,()=>now))
+            using (var service = new DeadlockApi(api)) {
+                site.CurrentAccount=()=>account;
+                service.Site=site;
+                site.CheckList(account,new long[]{match.Id},token).Wait();
+                if (scenario=="wrong-account") account=43;
+                if (scenario=="expired") now=start.AddSeconds(120);
+                if (scenario=="expires-during-api") {
+                    now=start.AddSeconds(119);
+                    api.OnRequest=n=>{ if(n==2) now=start.AddSeconds(120); };
+                }
+                var result=service.Process(match,()=>true,token).Result;
+                bool send=scenario=="missing";
+                Require(api.Actions.Count(x=>x.StartsWith("POST"))==(send?1:0) &&
+                    result==(send ? MatchResult.Sent : scenario=="salts" || scenario=="stats" ? MatchResult.Registered : MatchResult.Waiting),
+                    "Limited detail, fresh account evidence and API revalidation: "+scenario);
+                if (send) Require(api.Actions.Count==3 && api.Actions[0].Contains("/salts?disable_steam=true") &&
+                    api.Actions[1].Contains("/metadata?match_ids=1234&") && api.Actions[2]=="POST /v1/matches/salts" &&
+                    web.Actions.Count==2,"A limited detail never substitutes for either API read");
+            }
+        }
+        foreach (bool registered in new[]{true,false}) {
+            var now=start;
+            var web=new Requests().Add(429,"{}").Add(404,"{\"error\":\"공개된 Deadlock 정보를 찾을 수 없습니다.\"}");
+            web.Replies.Peek().Headers.RetryAfter=new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(71));
+            var api=new Requests().Add(404,MissingSalts).Add(200,"[]");
+            if (registered) api.Add(200,"{\"match_id\":1234}");
+            else api.Add(404,MissingSalts).Add(200,"[]").Add(200,"");
+            using (var site=new SiteRecords(web,()=>now))
+            using (var service=new DeadlockApi(api)) {
+                site.CurrentAccount=()=>42;
+                service.Site=site;
+                for(int i=0;i<71;i+=15) {
+                    now=start.AddSeconds(i);
+                    site.Prioritize(match.Id);
+                    Require(service.Process(match,()=>true,token).Result==MatchResult.Waiting,"Unverified site must wait");
+                }
+                Require(api.Actions.Count==2 && web.Actions.Count==1 && api.Payload==null,"No API polling after confirmed miss");
+                now=start.AddSeconds(71);
+                Require(service.Process(match,()=>true,token).Result==(registered?MatchResult.Registered:MatchResult.Sent) &&
+                    web.Actions.Count==2 && api.Actions.Count==(registered?3:5) && (api.Payload==null)==registered,
+                    "After cooldown, use new API results only");
+            }
+        }
+        Console.WriteLine("429: fresh list evidence, expiration, API revalidation and no duplicate polls passed.");
+    }
+
     private static void Main()
     {
         try { RunAll(); }
@@ -297,6 +430,8 @@ internal static class Smoke
     private static void RunAll()
     {
         CheckListTraffic();
+        CheckMatchBackoff();
+        CheckLimitedUploads();
 
         CheckGameLaunch();
         VerifyDailyUpdates();
@@ -447,7 +582,7 @@ internal static class Smoke
             var requests = new Requests().Add(404, MissingSalts).Add(200, "[]");
             using (var service = new DeadlockApi(requests))
             {
-                service.SiteAllowsUpload = records.AllowsUpload;
+                service.Site = records;
                 Require(service.Process(match, () => true, CancellationToken.None).Result == MatchResult.Waiting
                     && requests.Payload == null && response.Payload == null, "Published and uncertain site results block POST");
             }
@@ -460,7 +595,7 @@ internal static class Smoke
             else requests.Add(404, MissingSalts).Add(200, "[]").Add(200, "");
             using (var service = new DeadlockApi(requests))
             {
-                service.SiteAllowsUpload = records.AllowsUpload;
+                service.Site = records;
                 Require(service.Process(match, () => true, CancellationToken.None).Result ==
                     (registeredDuringCheck ? MatchResult.Registered : MatchResult.Sent) &&
                     requests.Actions.Count(a => a.StartsWith("POST")) == (registeredDuringCheck ? 0 : 1),

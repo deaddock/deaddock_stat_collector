@@ -26,8 +26,9 @@ internal sealed class DeadlockApi : IDisposable
     internal readonly Dictionary<long, string> Registration = new Dictionary<long, string>();
     internal readonly Dictionary<long, DateTime> Attempts = new Dictionary<long, DateTime>();
     internal readonly Dictionary<long, bool> References = new Dictionary<long, bool>();
-    internal Func<long, CancellationToken, Task<bool>> SiteAllowsUpload;
-    internal Func<long, bool> SiteAlreadyVisible;
+    internal SiteRecords Site;
+    // This hint suppresses reads only. It must never authorize an upload.
+    private readonly HashSet<long> deferredMissing = new HashSet<long>();
     private DateTime nextSteamLookup;
     private readonly Dictionary<long, DateTime> steamAttempts = new Dictionary<long, DateTime>();
     internal DateTime RetryAt { get; private set; }
@@ -131,13 +132,21 @@ internal sealed class DeadlockApi : IDisposable
     internal async Task<MatchResult> Process(MatchCandidate match, Func<bool> canSend, CancellationToken token, Action<long> missingReference = null)
     {
         string id = match.Id.ToString(CultureInfo.InvariantCulture);
-        Registration[match.Id] = "확인 중";
         References[match.Id] = match.Metadata.HasValue || match.Replay.HasValue;
+        bool hasReference = References[match.Id];
+        if (deferredMissing.Contains(match.Id) && Site != null && Site.MatchLimited(match.Id) &&
+            (!hasReference || !Site.FreshListMiss(match.Id)))
+        {
+            if (!hasReference && missingReference != null) missingReference(match.Id);
+            return hasReference ? MatchResult.Waiting : MatchResult.NeedReference;
+        }
+        deferredMissing.Remove(match.Id);
+        Registration[match.Id] = "확인 중";
         // For a sendable reference, check publication first and registration last.
         // Results from a previous scan must never authorize the POST.
-        bool siteAllows = !References[match.Id] || SiteAllowsUpload == null;
-        if (References[match.Id] && canSend() && SiteAllowsUpload != null)
-            siteAllows = await SiteAllowsUpload(match.Id, token);
+        bool siteAllows = !hasReference || Site == null;
+        if (hasReference && canSend() && Site != null)
+            siteAllows = await Site.AllowsUpload(match.Id, token);
         var known = await LookupRegistration(match.Id, token);
         if (known != MatchResult.NeedReference)
         {
@@ -146,8 +155,14 @@ internal sealed class DeadlockApi : IDisposable
         }
         Registration[match.Id] = "미등록";
         TraceMatch(match.Id,"API missing; site allows="+siteAllows+"; key="+References[match.Id]);
-        if (!siteAllows || !canSend()) return MatchResult.Waiting;
-        if (SiteAlreadyVisible != null && SiteAlreadyVisible(match.Id)) return MatchResult.Waiting;
+        if (!canSend() || (Site != null && Site.Visible(match.Id))) return MatchResult.Waiting;
+        // The two API reads can outlive a list miss. Check its deadline again
+        // immediately before using it, without performing another site request.
+        if (Site != null && hasReference && Site.State(match.Id)!="미반영" && !Site.FreshListMiss(match.Id))
+            siteAllows = false;
+        if (Site != null && Site.MatchLimited(match.Id) && (!siteAllows || !hasReference))
+            deferredMissing.Add(match.Id);
+        if (!siteAllows) return MatchResult.Waiting;
         if (!match.Metadata.HasValue && !match.Replay.HasValue)
         {
             if (missingReference != null) missingReference(match.Id);
